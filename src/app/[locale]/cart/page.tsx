@@ -488,6 +488,26 @@ function DeliveryStep({
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    void refreshSession().then(() => {
+      if (!alive) return;
+      const profile = loadProfile();
+      const email = profile.email.trim();
+      if (!email) return;
+      const parts = profile.name.trim().split(/\s+/).filter(Boolean);
+      setForm((current) => ({
+        ...current,
+        email: current.email || email,
+        firstName: current.firstName || parts[0] || current.firstName,
+        lastName: current.lastName || parts.slice(1).join(" ") || current.lastName,
+      }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const query = form.address1.trim();
     if (query.length < 3 || query === pickedAddress.current) {
       setSuggestions([]);

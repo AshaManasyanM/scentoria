@@ -128,24 +128,8 @@ BRAND_SYNC_CONFIRM=YES BRAND_SYNC_TOKEN="$BRAND_SYNC_SECRET" npm run sync:brands
 
 This paginates all Admin products, groups by Vendor, ensures Collection + `brand` metaobject, links products, and publishes both sales channels. It does **not** change prices, inventory, or vendor names.
 
-## Auto-tag Unisex products (Men + Women)
+## Unisex gender filters
 
-When a product is created or updated with the exact tag **`Unisex`** (any casing), the same webhook ensures **`Men`** and **`Women`** tags are also present. Existing tags (including `Unisex`) are preserved. No duplicates. Products without `Unisex` are left unchanged.
+**Unisex** products stay under the Unisex filter only. The webhook does **not** auto-add `Men` / `Women` tags. Add those yourself on a product when you want it to also appear under Men or Women.
 
-Uses Admin GraphQL `tagsAdd` only — titles, descriptions, prices, variants, inventory, and images are never modified. Idempotent re-runs skip already-tagged products (no webhook loop).
-
-### One-time sync of existing Unisex products
-
-After deploy, run once on the production server (idempotent, safe to re-run):
-
-```bash
-UNISEX_TAGS_CONFIRM=YES npm run sync:unisex-tags
-```
-
-If `UNISEX_TAGS_SECRET` is set in env:
-
-```bash
-UNISEX_TAGS_CONFIRM=YES UNISEX_TAGS_TOKEN="$UNISEX_TAGS_SECRET" npm run sync:unisex-tags
-```
-
-Requires `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` with `write_products`. Logs updated, skipped, and failed products.
+If older Unisex products still have leftover `Men` / `Women` tags from the previous auto-tagger, remove those tags in Shopify Admin when you want Unisex-only.

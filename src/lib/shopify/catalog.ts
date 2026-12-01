@@ -963,10 +963,8 @@ export function filterProducts(
     if (
       genders.length &&
       !genders.some((g) => {
-        if (p.gender === g || p.gender === "all") return true;
-        // Unisex products are tagged Men + Women and belong in both gender filters.
-        if (p.gender === "unisex" && (g === "men" || g === "women")) return true;
-        return false;
+        // Unisex stays only under Unisex — Men/Women are assigned manually when needed.
+        return p.gender === g || p.gender === "all";
       })
     ) {
       return false;

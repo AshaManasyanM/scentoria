@@ -118,7 +118,7 @@ export function brandHandle(brand: string) {
 
 function genderFromTags(tags: string[]): Product["gender"] {
   const lower = tags.map((t) => t.toLowerCase());
-  // Unisex products also carry Men + Women tags for filter discovery — Unisex wins.
+  // Unisex wins when present; Men/Women are not auto-inferred from Unisex.
   if (lower.includes("unisex")) return "unisex";
   if (lower.includes("men") || lower.includes("male")) return "men";
   if (lower.includes("women") || lower.includes("female")) return "women";

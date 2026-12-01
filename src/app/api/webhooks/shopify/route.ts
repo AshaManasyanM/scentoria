@@ -1,5 +1,4 @@
 import { ensureBrandFromVendor } from "@/lib/shopify/brand-sync";
-import { ensureUnisexGenderTags } from "@/lib/shopify/unisex-tags";
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 
@@ -56,16 +55,7 @@ export async function POST(request: Request) {
     (payload.id != null ? `gid://shopify/Product/${payload.id}` : undefined);
 
   try {
-    // Idempotent: only calls tagsAdd when Unisex is present and Men/Women are missing.
-    // A follow-up products/update from tagsAdd then skips — no webhook loop.
-    const unisexResult = await ensureUnisexGenderTags(productGid, payload.tags, payload.title);
-    if (unisexResult?.status === "failed") {
-      return NextResponse.json(
-        { error: unisexResult.error || "unisex tags failed" },
-        { status: 500 },
-      );
-    }
-
+    // Unisex no longer auto-adds Men/Women — assign those tags manually when needed.
     let brandResult = null;
     if (vendor.trim()) {
       brandResult = await ensureBrandFromVendor(vendor, productGid);
@@ -73,9 +63,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      unisexResult,
       brandResult,
-      skipped: !vendor.trim() && unisexResult?.status === "skipped",
+      skipped: !vendor.trim(),
     });
   } catch (error) {
     console.error("[webhooks/shopify] product sync failed", error);
