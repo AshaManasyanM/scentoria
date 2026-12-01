@@ -217,7 +217,7 @@ export const en = {
   noneInStock: "None in stock",
   outOfStock: "Out of stock",
   sellWithoutStock: "None in stock, but this size can still be sold.",
-  freeDelivery: "Fast delivery",
+  freeDelivery: "Free shipping $75+",
   original: "100% original",
   subscribeEyebrow: "Welcome offer",
   subscribeTitle: "Get 10% off your first order",
@@ -252,6 +252,8 @@ export const en = {
     spring: "Spring",
     summer: "Summer",
     autumn: "Autumn",
+    "spring-summer": "Spring/Summer",
+    "fall-winter": "Fall/Winter",
   },
   occasions: {
     daily: "Daily",
@@ -398,7 +400,7 @@ export const en = {
     },
     {
       q: "How is delivery carried out?",
-      a: "Delivery is available in Yerevan and throughout Armenia by courier or mail. Packaging is done with care so bottles arrive intact.",
+      a: "Orders of $75 and more ship free. Delivery is available in Yerevan and throughout Armenia by courier or mail. Packaging is done with care so bottles arrive intact.",
     },
     {
       q: "Do you have samples or mini versions?",

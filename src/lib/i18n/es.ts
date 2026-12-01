@@ -227,7 +227,7 @@ export const es: EnDictionary = {
   noneInStock: "Sin stock",
   outOfStock: "Agotado",
   sellWithoutStock: "Sin stock, pero este tamaño aún se puede vender.",
-  freeDelivery: "Entrega rápida",
+  freeDelivery: "Envío gratis $75+",
   original: "100% original",
   subscribeEyebrow: "Oferta de bienvenida",
   subscribeTitle: "Obtén un 10% de descuento en tu primer pedido",
@@ -266,6 +266,8 @@ export const es: EnDictionary = {
     spring: "Primavera",
     summer: "Verano",
     autumn: "Otoño",
+    "spring-summer": "Primavera/Verano",
+    "fall-winter": "Otoño/Invierno",
   },
   occasions: {
     daily: "Diario",
@@ -418,7 +420,7 @@ export const es: EnDictionary = {
     },
     {
       q: "¿Cómo se realiza la entrega?",
-      a: "La entrega está disponible en Ereván y en toda Armenia por mensajería o correo. El embalaje se cuida para que los frascos lleguen intactos.",
+      a: "Los pedidos de $75 o más tienen envío gratis. La entrega está disponible en Ereván y en toda Armenia por mensajería o correo. El embalaje se cuida para que los frascos lleguen intactos.",
     },
     {
       q: "¿Tienen muestras o versiones mini?",

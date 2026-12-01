@@ -68,9 +68,17 @@ function notesFromTags(tags: string[]): string[] {
 const seasonKeys = ["winter", "spring", "summer", "autumn"] as const;
 
 function normalizeSeasonKey(value: string) {
-  const season = value.toLowerCase().replace(/-/g, " ").trim();
+  const season = value.toLowerCase().replace(/[-_/]+/g, " ").replace(/\s+/g, " ").trim();
   if (season === "fall") return "autumn";
   return seasonKeys.find((key) => key === season) ?? "";
+}
+
+/** Accept Spring/Summer or Fall/Winter product tags as both seasons. */
+function seasonsFromComboTag(value: string): string[] {
+  const season = value.toLowerCase().replace(/[-_/]+/g, " ").replace(/\s+/g, " ").trim();
+  if (/spring\s*summer|summer\s*spring/.test(season)) return ["spring", "summer"];
+  if (/(?:fall|autumn)\s*winter|winter\s*(?:fall|autumn)/.test(season)) return ["autumn", "winter"];
+  return [];
 }
 
 function weightedSeasonTags(tags: string[]) {
@@ -78,10 +86,14 @@ function weightedSeasonTags(tags: string[]) {
   for (const tag of tags) {
     const parts = tag.split(":").map((part) => part.trim());
     if (parts.length < 3 || parts[0].toLowerCase() !== "season") continue;
-    const key = normalizeSeasonKey(parts.slice(1, -1).join(" "));
+    const name = parts.slice(1, -1).join(" ");
     const level = Number(parts[parts.length - 1]);
-    if (!key || !Number.isFinite(level)) continue;
-    values.set(key, Math.min(100, Math.max(0, Math.round(level))));
+    if (!Number.isFinite(level)) continue;
+    const keys = seasonsFromComboTag(name);
+    const single = normalizeSeasonKey(name);
+    for (const key of keys.length ? keys : single ? [single] : []) {
+      values.set(key, Math.min(100, Math.max(0, Math.round(level))));
+    }
   }
   return values;
 }
@@ -89,7 +101,9 @@ function weightedSeasonTags(tags: string[]) {
 function seasonsFromTags(tags: string[]): string[] {
   const found = new Set<string>();
   for (const tag of tags) {
-    const key = normalizeSeasonKey(bareTag(tag));
+    const bare = bareTag(tag);
+    for (const key of seasonsFromComboTag(bare)) found.add(key);
+    const key = normalizeSeasonKey(bare);
     if (key) found.add(key);
   }
   const weighted = weightedSeasonTags(tags);

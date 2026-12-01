@@ -658,7 +658,9 @@ function filterValue(group: FilterGroupId, value: string) {
     return size;
   }
   if (group === "season") {
-    const season = text.toLowerCase().replace(/-/g, " ").trim();
+    const season = text.toLowerCase().replace(/[-_/]+/g, " ").replace(/\s+/g, " ").trim();
+    if (/spring\s*summer|summer\s*spring/.test(season)) return "spring-summer";
+    if (/(?:fall|autumn)\s*winter|winter\s*(?:fall|autumn)/.test(season)) return "fall-winter";
     if (["winter", "ձմեռ", "invierno"].includes(season)) return "winter";
     if (["spring", "գարուն", "primavera"].includes(season)) return "spring";
     if (["summer", "ամառ", "verano"].includes(season)) return "summer";
@@ -669,10 +671,35 @@ function filterValue(group: FilterGroupId, value: string) {
   return text;
 }
 
+const knownSeasonKeys = new Set(["winter", "spring", "summer", "autumn", "spring-summer", "fall-winter"]);
+
+/** Expand season filter values (including Spring/Summer, Fall/Winter) to product.season keys. */
+function seasonMatchKeys(value: string): string[] {
+  const key = filterValue("season", value.replace(/^season:\s*/i, ""));
+  if (key === "spring-summer") return ["spring", "summer", "spring-summer"];
+  if (key === "fall-winter") return ["autumn", "winter", "fall-winter"];
+  return key && knownSeasonKeys.has(key) ? [key] : key ? [key] : [];
+}
+
+function productSeasonTagKeys(product: Product) {
+  const keys = new Set<string>(product.seasons);
+  for (const tag of product.tags) {
+    const raw = tag.trim().replace(/^season:\s*/i, "");
+    const normalized = filterValue("season", raw);
+    // Only keep real season keys — ignore unrelated tags like "Date Night".
+    if (knownSeasonKeys.has(normalized)) keys.add(normalized);
+    for (const key of seasonMatchKeys(raw)) {
+      if (knownSeasonKeys.has(key)) keys.add(key);
+    }
+  }
+  return keys;
+}
+
 function productMatchesTagFilter(product: Product, values: string[], kind: "note" | "season" = "note") {
   if (!values.length) return true;
   if (kind === "season") {
-    return values.some((value) => product.seasons.includes(value));
+    const tags = productSeasonTagKeys(product);
+    return values.some((value) => seasonMatchKeys(value).some((key) => tags.has(key)));
   }
   const tags = product.tags.map((tag) => tag.toLowerCase());
   return values.some((value) => product.notes.includes(value) || tags.includes(value));
@@ -697,8 +724,23 @@ export function shopFiltersFromEntries(
     const group = filterGroupAliases[metaValue(entry.fields, ["group", "type", "category", "filter"]).toLowerCase()];
     if (!group) return;
     const shown = filterShown(metaValue(entry.fields, ["show", "visible", "enabled"]));
-    const rawValue = metaValue(entry.fields, ["value", "key"]) || entry.handle;
-    const value = filterValue(group, rawValue);
+    const label =
+      metaValue(entry.fields, [
+        "display_name",
+        "display name",
+        "displayname",
+        "label",
+        "name",
+        "title",
+      ]) || "";
+    // Prefer explicit value; fall back to display name / handle so tags can match either.
+    const rawValue = metaValue(entry.fields, ["value", "key"]) || label || entry.handle;
+    const fromValue = filterValue(group, rawValue);
+    const fromLabel = label ? filterValue(group, label) : "";
+    const value =
+      (group === "season" && knownSeasonKeys.has(fromLabel) ? fromLabel : "") ||
+      fromValue ||
+      fromLabel;
     if (!shown) {
       seen.add(group);
       return;
@@ -710,15 +752,7 @@ export function shopFiltersFromEntries(
     const items = grouped.get(group) ?? [];
     items.push({
       value,
-      label:
-        metaValue(entry.fields, [
-          "display_name",
-          "display name",
-          "displayname",
-          "label",
-          "name",
-          "title",
-        ]) || rawValue,
+      label: label || rawValue,
       order,
       title: metaValue(entry.fields, ["group_label", "heading"]),
     });
