@@ -326,6 +326,7 @@ export const en = {
   randomColorHint: "We’ll pick a bottle color for you",
   from: "From",
   emptyCatalog: "No perfumes yet. Add your first product in Shopify Admin.",
+  noResultsCatalog: "No perfumes match your search or filters.",
   sampleBanner:
     "Sample catalog is showing until Shopify products are loaded. Add items in Admin — see ADMIN.md.",
   emptyCart: "Your cart is empty",

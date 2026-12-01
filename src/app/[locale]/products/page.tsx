@@ -7,7 +7,17 @@ import { catalogHref, catalogQuery, catalogSlice } from "@/lib/catalog-page";
 import { getDict } from "@/lib/i18n";
 import { localeFrom } from "@/lib/locale-params";
 import { localizedFilterGroups } from "@/lib/filter-labels";
-import { brandHandle, catalogBrandFilterChoices, catalogFilterGroups, exactSearchFacet, filterProducts, getBrands, getCatalog, getNotes, getPageBanner, getShopFilters, uniqueBrands } from "@/lib/shopify/catalog";
+import {
+  brandHandle,
+  catalogBrandFilterChoices,
+  catalogFilterGroups,
+  catalogProductsForQuery,
+  filterProducts,
+  getBrands,
+  getCatalog,
+  getPageBanner,
+  getShopFilters,
+} from "@/lib/shopify/catalog";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -47,22 +57,7 @@ export default async function ProductsPage({
       : focusBrand
         ? t.brandAbout.replace("{brand}", focusBrand)
         : null);
-  const brands = [...new Set([...shopBrands.map((brand) => brand.name), ...uniqueBrands(products), ...selectedBrands])];
-  const notes = (await getNotes()).map((note) => ({
-    key: note.key,
-    label: note.label || (note.key in t.notes ? t.notes[note.key as keyof typeof t.notes] : note.key),
-  }));
   const textQuery = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim() ?? "";
-  const facet = textQuery
-    ? exactSearchFacet(textQuery, brands, notes, [
-        { value: "men", label: t.men },
-        { value: "women", label: t.women },
-        { value: "unisex", label: t.unisex },
-      ])
-    : null;
-  if (facet?.brand) redirect(catalogHref(locale, "/products", { ...query, q: undefined, brand: facet.brand }, 1));
-  if (facet?.note) redirect(catalogHref(locale, "/products", { ...query, q: undefined, note: facet.note }, 1));
-  if (facet?.gender) redirect(catalogHref(locale, "/products", { ...query, q: undefined, gender: facet.gender }, 1));
   const shopFilters = await getShopFilters();
   const groups = localizedFilterGroups(
     locale,
@@ -92,7 +87,9 @@ export default async function ProductsPage({
     ),
   );
   const banner = await getPageBanner("products");
-  const list = filterProducts(products, {
+  // General search across the shop, then narrow by sidebar filters (gender, season, …).
+  const searched = await catalogProductsForQuery(products, textQuery, locale);
+  const list = filterProducts(searched, {
     gender: query.gender,
     note: query.note,
     occasion: query.occasion,
@@ -101,10 +98,19 @@ export default async function ProductsPage({
     size: query.size,
     isNew: query.new === "1",
     sort: query.sort,
-    query: facet ? "" : textQuery,
   });
   const paging = catalogSlice(list, query.page);
   if (paging.needsRedirect) redirect(catalogHref(locale, "/products", query, paging.page));
+  const hasNarrowing =
+    Boolean(textQuery) ||
+    Boolean(query.note) ||
+    Boolean(query.sort) ||
+    query.new === "1" ||
+    selectedBrands.length > 0 ||
+    ["gender", "occasion", "season", "size"].some((key) => {
+      const value = query[key as keyof typeof query];
+      return Array.isArray(value) ? value.length > 0 : Boolean(value);
+    });
 
   const selectedGenders = Array.isArray(query.gender) ? query.gender : query.gender ? [query.gender] : [];
   const focusGender = selectedGenders.length === 1 ? selectedGenders[0].toLowerCase() : null;
@@ -134,20 +140,23 @@ export default async function ProductsPage({
       <CatalogBanner locale={locale} source={source} />
 
       <section id="catalog" className="bg-[#f7f2ea] px-4 py-10 md:px-8 md:py-16">
-        <div className="mx-auto flex max-w-[min(100%,82.5rem)] flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
+        <div className="mx-auto max-w-[min(100%,82.5rem)]">
           <Suspense fallback={null}>
             <ProductFilters key={catalogQuery(query)} locale={locale} groups={groups} />
           </Suspense>
-          <div className="min-w-0 flex-1">
-            <ProductGrid products={paging.items} locale={locale} variant="catalog" />
-            <CatalogPagination
-              locale={locale}
-              page={paging.page}
-              totalPages={paging.totalPages}
-              basePath="/products"
-              query={catalogQuery(query)}
-            />
-          </div>
+          <ProductGrid
+            products={paging.items}
+            locale={locale}
+            variant="catalog"
+            emptyMessage={hasNarrowing ? t.noResultsCatalog : undefined}
+          />
+          <CatalogPagination
+            locale={locale}
+            page={paging.page}
+            totalPages={paging.totalPages}
+            basePath="/products"
+            query={catalogQuery(query)}
+          />
         </div>
       </section>
     </>

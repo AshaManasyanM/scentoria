@@ -331,6 +331,7 @@ export const hy: EnDictionary = {
   randomColorHint: "Մենք կընտրենք շշի գույնը ձեզ համար",
   from: "Սկսած",
   emptyCatalog: "Դեռ օծանելիք չկա։ Ավելացրեք առաջին ապրանքը Shopify Admin-ում։",
+  noResultsCatalog: "Որոնման կամ ֆիլտրերի հետ համընկնող օծանելիք չկա։",
   sampleBanner:
     "Ցուցադրվում է նմուշային կատալոգը, մինչև Shopify ապրանքները բեռնվեն։ Ավելացրեք ապրանքներ Admin-ում — տես ADMIN.md։",
   emptyCart: "Ձեր զամբյուղը դատարկ է",

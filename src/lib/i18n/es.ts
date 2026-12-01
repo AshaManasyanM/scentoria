@@ -340,6 +340,7 @@ export const es: EnDictionary = {
   randomColorHint: "Elegiremos un color de frasco por ti",
   from: "Desde",
   emptyCatalog: "Aún no hay perfumes. Añade tu primer producto en Shopify Admin.",
+  noResultsCatalog: "Ningún perfume coincide con tu búsqueda o filtros.",
   sampleBanner:
     "Se muestra el catálogo de muestra hasta que se carguen los productos de Shopify. Añade artículos en Admin — consulta ADMIN.md.",
   emptyCart: "Tu carrito está vacío",

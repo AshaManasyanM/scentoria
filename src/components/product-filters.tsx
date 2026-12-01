@@ -447,12 +447,15 @@ export function ProductFilters({
     );
   }
 
+  const activeCount =
+    filterKeys.reduce((sum, key) => sum + (selected[key]?.length ?? 0), 0) + (searchText.trim() ? 1 : 0);
+
   return (
     <>
-      {/* Mobile: Sort + Filter bar */}
-      <div className="mb-6 flex items-end gap-3 lg:hidden">
+      {/* Top-right Sort + Filter controls */}
+      <div className="mb-6 flex flex-wrap items-end justify-end gap-3">
         <SelectField
-          className="min-w-0 flex-1"
+          className="min-w-[10.5rem] w-[min(100%,14rem)]"
           label={t.sortBy}
           value={sort}
           placeholder={t.sortSelect}
@@ -465,15 +468,30 @@ export function ProductFilters({
           className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[2px] border border-[#D8D0C4] bg-white px-4 text-sm text-[#083534]"
         >
           {t.filter}
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-            <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
-          </svg>
+          {activeCount ? (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#083534] px-1.5 text-[11px] font-semibold leading-5 text-[#f7f2ea]">
+              {activeCount}
+            </span>
+          ) : (
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+              <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
+            </svg>
+          )}
         </button>
+        {hasFilters ? (
+          <button
+            type="button"
+            onClick={clear}
+            className="inline-flex h-11 shrink-0 items-center rounded-[2px] border border-[#D8D0C4] bg-[#F0EBE3] px-4 text-xs font-semibold uppercase tracking-[0.08em] text-[#083534]"
+          >
+            {t.filterClear}
+          </button>
+        ) : null}
       </div>
 
-      {/* Mobile filter sheet */}
+      {/* Filter sheet / panel */}
       {drawerVisible ? (
-        <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label={t.filter}>
+        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={t.filter}>
           <button
             type="button"
             aria-label={t.close}
@@ -483,11 +501,11 @@ export function ProductFilters({
             onClick={closeDrawer}
           />
           <div
-            className={`absolute inset-x-0 bottom-0 flex max-h-[72dvh] flex-col rounded-t-2xl bg-white shadow-[0_-12px_40px_rgba(8,53,52,0.18)] transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              drawerEntered ? "translate-y-0" : "translate-y-full"
+            className={`absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-white shadow-[0_-12px_40px_rgba(8,53,52,0.18)] transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-none md:w-[min(100%,24rem)] md:rounded-none md:shadow-[-12px_0_40px_rgba(8,53,52,0.14)] ${
+              drawerEntered ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-x-full md:translate-y-0"
             }`}
           >
-            <div className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-[#D8D0C4]" aria-hidden />
+            <div className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-[#D8D0C4] md:hidden" aria-hidden />
             <div className="flex items-center justify-between border-b border-[#D8D0C4] px-5 py-3">
               <h2 className="font-serif text-xl text-[#083534]">{t.filter}</h2>
               <button
@@ -524,33 +542,6 @@ export function ProductFilters({
           </div>
         </div>
       ) : null}
-
-      {/* Desktop sidebar */}
-      <aside className="hidden w-full shrink-0 rounded-md border border-[#D8D0C4] bg-[#F7F2EA] px-5 py-5 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:w-[280px] lg:self-start lg:overflow-y-auto">
-        <SelectField
-          label={t.sortBy}
-          value={sort}
-          placeholder={t.sortSelect}
-          onChange={(value) => navigate({ sort: value })}
-          options={sortOptions}
-        />
-
-        {renderSearchField("live")}
-
-        <div className="mt-4">{renderGroups("live")}</div>
-
-        {hasFilters ? (
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={clear}
-              className="inline-flex w-full items-center justify-center rounded-[2px] border border-[#D8D0C4] bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#083534]"
-            >
-              {t.filterClear}
-            </button>
-          </div>
-        ) : null}
-      </aside>
     </>
   );
 }

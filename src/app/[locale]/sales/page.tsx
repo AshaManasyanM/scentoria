@@ -7,7 +7,17 @@ import { catalogHref, catalogQuery, catalogSlice } from "@/lib/catalog-page";
 import { getDict } from "@/lib/i18n";
 import { localeFrom } from "@/lib/locale-params";
 import { localizedFilterGroups } from "@/lib/filter-labels";
-import { catalogBrandFilterChoices, catalogFilterGroups, filterProducts, getBrands, getCatalog, getPageBanner, getShopFilters, isSectionVisible } from "@/lib/shopify/catalog";
+import {
+  catalogBrandFilterChoices,
+  catalogFilterGroups,
+  catalogProductsForQuery,
+  filterProducts,
+  getBrands,
+  getCatalog,
+  getPageBanner,
+  getShopFilters,
+  isSectionVisible,
+} from "@/lib/shopify/catalog";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -66,7 +76,8 @@ export default async function SalesPage({
   );
   const banner = await getPageBanner("sales");
   const textQuery = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim() ?? "";
-  const list = filterProducts(products, {
+  const searched = await catalogProductsForQuery(products, textQuery, locale);
+  const list = filterProducts(searched, {
     gender: query.gender,
     note: query.note,
     occasion: query.occasion,
@@ -76,10 +87,18 @@ export default async function SalesPage({
     isNew: query.new === "1",
     sort: query.sort,
     sale: true,
-    query: textQuery,
   });
   const paging = catalogSlice(list, query.page);
   if (paging.needsRedirect) redirect(catalogHref(locale, "/sales", query, paging.page));
+  const hasNarrowing =
+    Boolean(textQuery) ||
+    Boolean(query.note) ||
+    Boolean(query.sort) ||
+    query.new === "1" ||
+    ["gender", "brand", "occasion", "season", "size"].some((key) => {
+      const value = query[key as keyof typeof query];
+      return Array.isArray(value) ? value.length > 0 : Boolean(value);
+    });
 
   return (
     <>
@@ -93,20 +112,23 @@ export default async function SalesPage({
       <CatalogBanner locale={locale} source={source} />
 
       <section id="catalog" className="bg-[#f7f2ea] px-4 py-10 md:px-8 md:py-16">
-        <div className="mx-auto flex max-w-[min(100%,82.5rem)] flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
+        <div className="mx-auto max-w-[min(100%,82.5rem)]">
           <Suspense fallback={null}>
             <ProductFilters locale={locale} groups={groups} basePath="/sales" />
           </Suspense>
-          <div className="min-w-0 flex-1">
-            <ProductGrid products={paging.items} locale={locale} variant="catalog" />
-            <CatalogPagination
-              locale={locale}
-              page={paging.page}
-              totalPages={paging.totalPages}
-              basePath="/sales"
-              query={catalogQuery(query)}
-            />
-          </div>
+          <ProductGrid
+            products={paging.items}
+            locale={locale}
+            variant="catalog"
+            emptyMessage={hasNarrowing ? t.noResultsCatalog : undefined}
+          />
+          <CatalogPagination
+            locale={locale}
+            page={paging.page}
+            totalPages={paging.totalPages}
+            basePath="/sales"
+            query={catalogQuery(query)}
+          />
         </div>
       </section>
     </>

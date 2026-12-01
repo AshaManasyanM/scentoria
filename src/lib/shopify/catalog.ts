@@ -75,14 +75,36 @@ export async function getProduct(handle: string, locale: Locale = "en"): Promise
   return (await attachReviews([mapProduct(data.product)]))[0];
 }
 
+function productMatchesTextQuery(product: Product, raw: string) {
+  const needle = raw.trim().toLowerCase();
+  if (!needle) return true;
+  const tokens = needle.split(/\s+/).filter(Boolean);
+  const haystack = [
+    product.title,
+    product.brand,
+    product.handle,
+    product.concentration,
+    product.fragranceCategory,
+    ...product.tags,
+    ...product.notes,
+    ...product.accords.map((accord) => accord.name),
+    ...product.variants.map((variant) => variant.title),
+  ]
+    .join(" ")
+    .toLowerCase();
+  if (haystack.includes(needle)) return true;
+  return tokens.every((token) => haystack.includes(token));
+}
+
 export async function searchProducts(query: string, locale: Locale = "en"): Promise<Product[]> {
-  const q = query.trim().toLowerCase();
+  const raw = query.trim();
+  const q = raw.toLowerCase();
   if (!q) return [];
 
   if (hasStorefrontToken()) {
     const data = await storefrontFetch<{
       search: { edges: { node: Parameters<typeof mapProduct>[0] }[] };
-    }>(SEARCH_QUERY, { query: q }, { locale });
+    }>(SEARCH_QUERY, { query: raw }, { locale });
     if (data?.search?.edges) {
       return await attachReviews(
         data.search.edges
@@ -94,12 +116,25 @@ export async function searchProducts(query: string, locale: Locale = "en"): Prom
   }
 
   const { products } = await getCatalog(locale);
-  return products.filter(
-    (p) =>
-      p.title.toLowerCase().includes(q) ||
-      p.brand.toLowerCase().includes(q) ||
-      p.tags.some((t) => t.toLowerCase().includes(q)),
-  );
+  return products.filter((product) => productMatchesTextQuery(product, raw));
+}
+
+/** Full-store search when possible, then keep only products that still match active filters. */
+export async function catalogProductsForQuery(
+  products: Product[],
+  textQuery: string,
+  locale: Locale = "en",
+): Promise<Product[]> {
+  const raw = textQuery.trim();
+  if (!raw) return products;
+
+  const remote = await searchProducts(raw, locale);
+  const local = products.filter((product) => productMatchesTextQuery(product, raw));
+  const byHandle = new Map<string, Product>();
+  for (const product of [...remote, ...local]) {
+    if (!byHandle.has(product.handle)) byHandle.set(product.handle, product);
+  }
+  return [...byHandle.values()];
 }
 
 export type ProductSuggestion = {
@@ -989,21 +1024,8 @@ export function filterProducts(
     return true;
   });
 
-  const needle = opts.query?.trim().toLowerCase() ?? "";
-  if (needle) {
-    list = list.filter((product) => {
-      const haystack = [
-        product.title,
-        product.brand,
-        ...product.tags,
-        ...product.notes,
-        ...product.accords.map((accord) => accord.name),
-        ...product.variants.map((variant) => variant.title),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(needle);
-    });
+  if (opts.query?.trim()) {
+    list = list.filter((product) => productMatchesTextQuery(product, opts.query || ""));
   }
 
   if (opts.sort === "price-asc") {

@@ -6,14 +6,16 @@ export function ProductGrid({
   products,
   locale,
   variant = "grid",
+  emptyMessage,
 }: {
   products: Product[];
   locale: Locale;
   variant?: "grid" | "feature" | "catalog";
+  emptyMessage?: string;
 }) {
   const t = getDict(locale);
   if (!products.length) {
-    return <p className="py-16 text-center text-[#083534]/70">{t.emptyCatalog}</p>;
+    return <p className="py-16 text-center text-[#083534]/70">{emptyMessage || t.emptyCatalog}</p>;
   }
   return (
     <div

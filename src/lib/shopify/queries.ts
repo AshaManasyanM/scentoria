@@ -122,7 +122,7 @@ export const PRODUCT_BY_HANDLE_QUERY = `
 
 export const SEARCH_QUERY = `
   query Search($query: String!) {
-    search(query: $query, first: 24, types: PRODUCT) {
+    search(query: $query, first: 50, types: PRODUCT) {
       edges {
         node {
           ... on Product { ${PRODUCT_FIELDS} }
