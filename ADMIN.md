@@ -5,38 +5,43 @@ Admin: https://gfc5xh-m1.myshopify.com/admin
 1. **Products → Add product**
 2. Title, photos, description
 3. Variants for each size (5 ml / 10 ml decant, 50 ml, 100 ml) with price and stock
-4. Tags (these make sidebar filters return the product — see below)
+4. Fill **Category metafields** (Season / Occasion / Target gender) — preferred for filters — or Tags (see below)
 5. **Save** and **Publish**
 
-### Dynamic filters + product tags (same names)
+### Category metafields → site filters (preferred)
 
-Sidebar options come from Shopify **`filter` metaobjects**. Product matching comes from **product tags**. Use the **same name** in both places — no code change needed for new options.
+On the product, under **Category metafields** (e.g. Perfumes & Colognes), set:
+
+- **Season** — `Spring`, `Summer`, `Fall`/`Autumn`, `Winter` (pick one or both for Spring/Summer or Fall/Winter filters)
+- **Occasion** — `Daily`, `Office`, `date night`, etc.
+- **Target gender** — `Unisex`, `Female`, `Male`
+
+These are read from Shopify `shopify.season` / `shopify.occasion` / `shopify.target-gender` and drive the Products sidebar filters. **Tags are no longer required** for those three.
+
+Storefront access: Settings → Custom data → Products → each of those definitions → enable **Storefront API access** (standard category metafields usually already allow it).
+
+### Dynamic filter checkboxes + optional tags
+
+Sidebar checkbox **options** still come from **`filter` metaobjects**. Matching uses category metafields first; **tags still work** as a fallback (or for notes / sale / new / bestseller).
 
 **1. Add a filter option (sidebar checkbox)**  
 Content → Metaobjects → type **`filter`** → Add entry:
 
 - `group` — `occasion`, `season`, or `gender`
-- `value` — short id (this is what you also put on the product as a tag), e.g. `date-night`, `spring-summer`, `office`
+- `value` — short id, e.g. `date-night`, `spring-summer`, `office`
 - `display_name` — label shown in the sidebar, e.g. `Date Night`, `Spring/Summer`
 - optional `order`, `show` / `visible` / `enabled`
 
-**2. Tag the product with that same filter name**  
-Products → open perfume → **Tags** → add the filter’s **`value`** or the same words as **`display_name`**, then Save.
+**2. On the product**, set the matching **Category metafield** (or the same name as a Tag).
 
-| Filter group | Example metaobject `value` | Example product tag |
+| Filter group | Category metafield | Optional tag fallback |
 | --- | --- | --- |
-| Occasion | `daily` / `office` / `date-night` | `Daily`, `Office`, `Date Night` (or `occasion:office`) |
-| Season | `spring-summer` / `fall-winter` / `winter` | `Spring/Summer`, `Fall/Winter`, `Winter` (or `season:Winter`) |
-| Gender | `men` / `women` / `unisex` | `Men`, `Women`, `Unisex` |
+| Occasion | Occasion → Daily / Office / date night | `Daily`, `Office`, `Date Night` |
+| Season | Season → Spring + Summer, etc. | `Spring/Summer`, `Fall/Winter` |
+| Gender | Target gender → Unisex / Female / Male | `Men`, `Women`, `Unisex` |
 | Notes / badges | — | `floral`, `woody`, `sale`, `new`, `bestseller` |
 
-Flow for a **new** option (e.g. Party):
-
-1. Create `filter` metaobject: group `occasion`, value `party`, display_name `Party`
-2. On each matching product, add tag `Party` (or `party` / `occasion:party`)
-3. Sidebar shows Party; checking it returns those products
-
-Case, spaces, `-`, `_`, and `/` are normalized (`date-night` = `Date Night`, `Spring/Summer` = `spring-summer`).
+Case, spaces, `-`, `_`, and `/` are normalized (`date-night` = `Date Night`, `Spring`+`Summer` = Spring/Summer filter).
 
 The Scentoria Prive site reads the Storefront API. Until `SHOPIFY_STOREFRONT_ACCESS_TOKEN` is set in `.env.local`, the site shows a sample catalog.
 

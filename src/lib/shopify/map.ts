@@ -8,6 +8,19 @@ import {
   noteKeys,
 } from "./mock";
 
+type ShopifyMetaobjectRef = {
+  handle?: string | null;
+  fields?: { key: string; value?: string | null }[] | null;
+};
+
+type ShopifyCategoryMetafield = {
+  key?: string | null;
+  type?: string | null;
+  value?: string | null;
+  reference?: ShopifyMetaobjectRef | null;
+  references?: { nodes?: (ShopifyMetaobjectRef | null)[] | null } | null;
+} | null;
+
 type ShopifyProduct = {
   id: string;
   handle: string;
@@ -16,6 +29,9 @@ type ShopifyProduct = {
   vendor: string;
   productType?: string | null;
   tags: string[];
+  season?: ShopifyCategoryMetafield;
+  occasion?: ShopifyCategoryMetafield;
+  targetGender?: ShopifyCategoryMetafield;
   featuredImage?: { url: string; altText?: string | null } | null;
   images?: { nodes: { url: string; altText?: string | null }[] };
   priceRange: {
@@ -34,6 +50,59 @@ type ShopifyProduct = {
     }[];
   };
 };
+
+function metaobjectLabel(entry: ShopifyMetaobjectRef | null | undefined) {
+  if (!entry) return "";
+  const fields = entry.fields ?? [];
+  for (const key of ["name", "label", "display_name", "display name", "value", "title"]) {
+    const match = fields.find((field) => field.key.toLowerCase() === key)?.value?.trim();
+    if (match) return match;
+  }
+  const handle = entry.handle?.trim();
+  if (!handle) return "";
+  return handle.replace(/[-_]+/g, " ");
+}
+
+/** Read Shopify category metafield labels (Season / Occasion / Target gender). */
+export function labelsFromCategoryMetafield(metafield: ShopifyCategoryMetafield | undefined): string[] {
+  if (!metafield) return [];
+  const labels: string[] = [];
+  const push = (value: string) => {
+    const text = value.trim();
+    if (text && !labels.some((item) => item.toLowerCase() === text.toLowerCase())) labels.push(text);
+  };
+
+  for (const node of metafield.references?.nodes ?? []) {
+    const label = metaobjectLabel(node);
+    if (label) push(label);
+  }
+  const single = metaobjectLabel(metafield.reference);
+  if (single) push(single);
+
+  const raw = metafield.value?.trim() ?? "";
+  if (raw && !raw.startsWith("gid://") && !raw.startsWith("[")) push(raw);
+  if (raw.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === "string" && !item.startsWith("gid://")) push(item);
+        }
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  return labels;
+}
+
+function categoryFilterLabels(product: Pick<ShopifyProduct, "season" | "occasion" | "targetGender">) {
+  return [
+    ...labelsFromCategoryMetafield(product.season),
+    ...labelsFromCategoryMetafield(product.occasion),
+    ...labelsFromCategoryMetafield(product.targetGender),
+  ];
+}
 
 const storeVendors = new Set(["мой магазин", "my store"]);
 
@@ -226,7 +295,9 @@ function statsFromTags(tags: string[], prefix: string, defaults: StatBar[]): Sta
 }
 
 export function mapProduct(p: ShopifyProduct): Product {
-  const tags = p.tags ?? [];
+  const shopTags = p.tags ?? [];
+  // Category metafields (Season / Occasion / Target gender) feed the same filter matchers as tags.
+  const tags = [...shopTags, ...categoryFilterLabels(p)];
   const images = (p.images?.nodes?.length
     ? p.images.nodes
     : p.featuredImage

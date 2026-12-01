@@ -1,3 +1,23 @@
+const CATEGORY_METAFIELD = `
+  key
+  type
+  value
+  reference {
+    ... on Metaobject {
+      handle
+      fields { key value }
+    }
+  }
+  references(first: 20) {
+    nodes {
+      ... on Metaobject {
+        handle
+        fields { key value }
+      }
+    }
+  }
+`;
+
 const PRODUCT_FIELDS = `
   id
   handle
@@ -6,6 +26,9 @@ const PRODUCT_FIELDS = `
   vendor
   productType
   tags
+  season: metafield(namespace: "shopify", key: "season") { ${CATEGORY_METAFIELD} }
+  occasion: metafield(namespace: "shopify", key: "occasion") { ${CATEGORY_METAFIELD} }
+  targetGender: metafield(namespace: "shopify", key: "target-gender") { ${CATEGORY_METAFIELD} }
   featuredImage { url altText }
   images(first: 8) { nodes { url altText } }
   priceRange {
