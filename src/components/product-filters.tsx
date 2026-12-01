@@ -167,6 +167,7 @@ const filterRenderOrder = ["gender", "brand", "season", "occasion", "size"] as c
 
 type Draft = {
   selected: Record<string, string[]>;
+  query: string;
 };
 
 export function ProductFilters({
@@ -194,12 +195,18 @@ export function ProductFilters({
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [drawerEntered, setDrawerEntered] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [brandQuery, setBrandQuery] = useState("");
+  const [liveQuery, setLiveQuery] = useState(searchParams.get("q") ?? "");
   const searchText = searchParams.get("q") ?? "";
   const hasFilters =
     Boolean(sort) ||
     Boolean(searchText) ||
     searchParams.getAll("brand").length > 0 ||
     filterKeys.some((key) => selected[key]?.length);
+
+  useEffect(() => {
+    setLiveQuery(searchText);
+  }, [searchText]);
 
   const sortOptions = [
     { value: "price-asc", label: t.sortPriceAsc },
@@ -254,11 +261,13 @@ export function ProductFilters({
   function navigate(next: {
     sort?: string;
     selected?: Record<string, string[]>;
+    query?: string;
   }) {
     const nextSort = next.sort ?? sort;
     const nextSelected = next.selected ?? selected;
+    const nextQuery = (next.query ?? searchText).trim();
     const params = new URLSearchParams();
-    if (searchText) params.set("q", searchText);
+    if (nextQuery) params.set("q", nextQuery);
     if (nextSort === "new") params.set("new", "1");
     else if (nextSort) params.set("sort", nextSort);
     filterKeys.forEach((key) => {
@@ -270,6 +279,8 @@ export function ProductFilters({
   }
 
   function clear() {
+    setLiveQuery("");
+    setBrandQuery("");
     router.push(path(locale, basePath), { scroll: false });
     scrollToCatalog();
   }
@@ -283,6 +294,7 @@ export function ProductFilters({
         gender: [...selected.gender],
         size: [...selected.size],
       },
+      query: searchText,
     });
     setDrawerEntered(false);
     setDrawerVisible(true);
@@ -291,22 +303,76 @@ export function ProductFilters({
 
   function applyDraft() {
     if (!draft) return;
-    navigate({ selected: draft.selected });
+    navigate({ selected: draft.selected, query: draft.query });
     closeDrawer();
   }
 
   function resetDraft() {
     setDraft({
       selected: { brand: [], occasion: [], season: [], gender: [], size: [] },
+      query: "",
     });
     clear();
     closeDrawer();
   }
 
+  useEffect(() => {
+    if (draft) return;
+    const trimmed = liveQuery.trim();
+    if (trimmed === searchText.trim()) return;
+    const timer = window.setTimeout(() => {
+      navigate({ query: liveQuery });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [liveQuery, draft, searchText]);
+
   const activeSelected = draft?.selected ?? selected;
+  const activeQuery = draft ? draft.query : liveQuery;
+
+  function renderSearchField(mode: "live" | "draft") {
+    return (
+      <label className="mt-4 block">
+        <span className="text-sm text-[#083534]">{t.filterSearch}</span>
+        <input
+          type="search"
+          value={activeQuery}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (mode === "draft") {
+              setDraft((current) =>
+                current
+                  ? { ...current, query: value }
+                  : {
+                      selected: {
+                        brand: [...selected.brand],
+                        occasion: [...selected.occasion],
+                        season: [...selected.season],
+                        gender: [...selected.gender],
+                        size: [...selected.size],
+                      },
+                      query: value,
+                    },
+              );
+              return;
+            }
+            setLiveQuery(value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            if (mode === "draft") return;
+            navigate({ query: liveQuery });
+          }}
+          placeholder={t.filterSearchPlaceholder}
+          className="mt-2 h-11 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
+        />
+      </label>
+    );
+  }
 
   function renderGroups(mode: "live" | "draft") {
     const groupsById = new Map(groups.map((group) => [group.id, group]));
+    const brandNeedle = brandQuery.trim().toLowerCase();
 
     return (
       <>
@@ -315,9 +381,18 @@ export function ProductFilters({
           if (!group) return null;
 
           const values = activeSelected[group.id] ?? [];
+          const visibleItems =
+            group.id === "brand" && brandNeedle
+              ? group.items.filter(
+                  (item) =>
+                    item.label.toLowerCase().includes(brandNeedle) ||
+                    item.value.toLowerCase().includes(brandNeedle) ||
+                    values.includes(item.value),
+                )
+              : group.items;
           const items = (
             <>
-              {group.items.map((item) => (
+              {visibleItems.map((item) => (
                 <CheckboxRow
                   key={item.value}
                   label={item.label}
@@ -329,7 +404,9 @@ export function ProductFilters({
                     };
                     if (mode === "draft") {
                       setDraft((current) =>
-                        current ? { ...current, selected: nextSelected } : { selected: nextSelected },
+                        current
+                          ? { ...current, selected: nextSelected }
+                          : { selected: nextSelected, query: searchText },
                       );
                       return;
                     }
@@ -348,8 +425,17 @@ export function ProductFilters({
               onToggle={() => setOpen((current) => ({ ...current, [group.id]: current[group.id] === false }))}
             >
               {group.id === "brand" ? (
-                <div className="brand-filter-scroll max-h-[350px] overflow-y-auto overscroll-contain pr-0.5 [-webkit-overflow-scrolling:touch]">
-                  {items}
+                <div>
+                  <input
+                    type="search"
+                    value={brandQuery}
+                    onChange={(event) => setBrandQuery(event.target.value)}
+                    placeholder={t.filterBrandSearch}
+                    className="mb-2 h-10 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
+                  />
+                  <div className="brand-filter-scroll max-h-[350px] overflow-y-auto overscroll-contain pr-0.5 [-webkit-overflow-scrolling:touch]">
+                    {items}
+                  </div>
                 </div>
               ) : (
                 <div>{items}</div>
@@ -416,8 +502,8 @@ export function ProductFilters({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
-              {searchText ? <p className="mt-4 text-sm text-[#083534]">{t.search}: {searchText}</p> : null}
-              {renderGroups("draft")}
+              {renderSearchField("draft")}
+              <div className="mt-4">{renderGroups("draft")}</div>
             </div>
             <div className="shrink-0 space-y-3 border-t border-[#D8D0C4] bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <button
@@ -449,7 +535,7 @@ export function ProductFilters({
           options={sortOptions}
         />
 
-        {searchText ? <p className="mt-4 text-sm text-[#083534]">{t.search}: {searchText}</p> : null}
+        {renderSearchField("live")}
 
         <div className="mt-4">{renderGroups("live")}</div>
 

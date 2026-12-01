@@ -26,6 +26,7 @@ export default async function SalesPage({
     sort?: string;
     new?: string;
     page?: string;
+    q?: string;
   }>;
 }) {
   const locale = await localeFrom(params);
@@ -64,6 +65,7 @@ export default async function SalesPage({
     ),
   );
   const banner = await getPageBanner("sales");
+  const textQuery = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim() ?? "";
   const list = filterProducts(products, {
     gender: query.gender,
     note: query.note,
@@ -74,6 +76,7 @@ export default async function SalesPage({
     isNew: query.new === "1",
     sort: query.sort,
     sale: true,
+    query: textQuery,
   });
   const paging = catalogSlice(list, query.page);
   if (paging.needsRedirect) redirect(catalogHref(locale, "/sales", query, paging.page));
