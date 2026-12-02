@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useWishlist } from "@/components/wishlist-provider";
 import { formatPriceRange } from "@/lib/format";
+import { productIsSellable } from "@/lib/product-price";
 import { showWishlistNotice } from "@/lib/wishlist-notice";
 import { isLoggedIn, refreshSession } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
@@ -40,7 +41,7 @@ export function ProductCard({
   const slider = variant === "slider";
   const feature = variant === "feature";
   const catalog = variant === "catalog";
-  const inStock = product.variants.some((item) => item.available);
+  const inStock = productIsSellable(product);
   const priceLabel = inStock ? formatPriceRange(product.minPrice, product.maxPrice, locale) : t.outOfStock;
   const displayName = productDisplayName(product.brand, product.title);
 

@@ -1,4 +1,5 @@
 import { discountPercent } from "../format";
+import { sellablePriceRange } from "../product-price";
 import type { Money, Product, StatBar } from "../types";
 import {
   defaultLongevity,
@@ -321,6 +322,18 @@ export function mapProduct(p: ShopifyProduct): Product {
   const fragranceCategory =
     fragranceFromAccords || fragranceCategoryFromProduct(p.productType, tags, notes);
 
+  const variants = p.variants.nodes.map((v) => ({
+    id: v.id,
+    title: v.title,
+    available: v.availableForSale,
+    quantity: typeof v.quantityAvailable === "number" ? v.quantityAvailable : null,
+    price: v.price,
+    compareAtPrice: v.compareAtPrice?.amount ? v.compareAtPrice : null,
+    image: v.image?.url ? { url: v.image.url, alt: v.image.altText || v.title } : null,
+  }));
+  // Catalog prices start at $1 and use in-stock variants only (ignore OOS / $0 placeholders).
+  const prices = sellablePriceRange(variants, p.priceRange.minVariantPrice, p.priceRange.maxVariantPrice);
+
   return {
     id: p.id,
     handle: p.handle,
@@ -335,17 +348,9 @@ export function mapProduct(p: ShopifyProduct): Product {
     seasons: seasonsFromTags(tags),
     accords,
     images,
-    variants: p.variants.nodes.map((v) => ({
-      id: v.id,
-      title: v.title,
-      available: v.availableForSale,
-      quantity: typeof v.quantityAvailable === "number" ? v.quantityAvailable : null,
-      price: v.price,
-      compareAtPrice: v.compareAtPrice?.amount ? v.compareAtPrice : null,
-      image: v.image?.url ? { url: v.image.url, alt: v.image.altText || v.title } : null,
-    })),
-    minPrice: p.priceRange.minVariantPrice,
-    maxPrice: p.priceRange.maxVariantPrice,
+    variants,
+    minPrice: prices.minPrice,
+    maxPrice: prices.maxPrice,
     rating: 5,
     reviewCount: 0,
     featured: lower.includes("bestseller") || lower.includes("best-seller"),

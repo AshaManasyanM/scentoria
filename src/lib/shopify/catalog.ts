@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { productIsSellable, sellableMinAmount, sellablePrices } from "../product-price";
 import type { Locale, Product, Testimonial } from "../types";
 import { hasStorefrontToken } from "./config";
 import { storefrontFetch } from "./fetch";
@@ -952,16 +953,14 @@ export function productDiscountBucket(product: Product) {
 }
 
 export function catalogPriceBounds(products: Product[]) {
-  const amounts = products
-    .flatMap((product) => [Number(product.minPrice.amount), Number(product.maxPrice.amount)])
-    .filter((amount) => Number.isFinite(amount) && amount >= 0);
+  const amounts = products.flatMap((product) => sellablePrices(product));
   if (!amounts.length) {
-    return { min: 0, max: 0, currencyCode: products[0]?.minPrice.currencyCode ?? "AMD" };
+    return { min: 1, max: 1, currencyCode: products[0]?.minPrice.currencyCode ?? "USD" };
   }
   return {
-    min: 0,
+    min: 1,
     max: Math.ceil(Math.max(...amounts)),
-    currencyCode: products[0]?.minPrice.currencyCode ?? "AMD",
+    currencyCode: products[0]?.minPrice.currencyCode ?? "USD",
   };
 }
 
@@ -1029,37 +1028,17 @@ export function filterProducts(
   }
 
   if (opts.sort === "price-asc" || opts.sort === "price-desc") {
-    // Price sorts only include in-stock products, ordered by available variant prices.
-    list = list.filter(productIsInStock);
+    // Price sorts only include sellable products ($1+ in-stock variants).
+    list = list.filter(productIsSellable);
     list = [...list].sort((a, b) => {
-      const left = inStockPrice(a);
-      const right = inStockPrice(b);
+      const left = sellableMinAmount(a);
+      const right = sellableMinAmount(b);
       return opts.sort === "price-asc" ? left - right : right - left;
     });
   } else if (opts.sort === "name") {
     list = [...list].sort((a, b) => a.title.localeCompare(b.title));
   }
   return list;
-}
-
-function variantIsInStock(variant: Product["variants"][number]) {
-  if (!variant.available) return false;
-  if (variant.quantity == null) return true;
-  return variant.quantity > 0;
-}
-
-function productIsInStock(product: Product) {
-  return product.variants.some(variantIsInStock);
-}
-
-/** Lowest price among variants that can actually be sold. */
-function inStockPrice(product: Product) {
-  const amounts = product.variants
-    .filter(variantIsInStock)
-    .map((variant) => Number(variant.price.amount))
-    .filter((amount) => Number.isFinite(amount));
-  if (amounts.length) return Math.min(...amounts);
-  return Number(product.minPrice.amount);
 }
 
 export function exactSearchFacet(
