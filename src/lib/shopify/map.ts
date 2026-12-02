@@ -117,15 +117,27 @@ export function brandHandle(brand: string) {
   return brand.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
+const menGenderTags = new Set(["men", "man", "male", "homme", "masculin"]);
+const womenGenderTags = new Set(["women", "woman", "female", "femme", "feminin", "féminin"]);
+const unisexGenderTags = new Set(["unisex", "unysex"]);
+
+/** Every gender signal on the product (Female + Unisex → both women and unisex). */
+export function genderKeysFromTags(tags: string[]): Array<"men" | "women" | "unisex"> {
+  const lower = tags.map((tag) => tag.toLowerCase().trim());
+  const keys: Array<"men" | "women" | "unisex"> = [];
+  if (lower.some((tag) => menGenderTags.has(tag))) keys.push("men");
+  if (lower.some((tag) => womenGenderTags.has(tag))) keys.push("women");
+  if (lower.some((tag) => unisexGenderTags.has(tag))) keys.push("unisex");
+  return keys;
+}
+
 function genderFromTags(tags: string[]): Product["gender"] {
-  const lower = tags.map((t) => t.toLowerCase().trim());
-  // Unisex wins when present; Men/Women are not auto-inferred from Unisex.
-  if (lower.some((tag) => tag === "unisex" || tag === "unysex")) return "unisex";
-  // Shopify Target gender uses Male/Female; tags may also say Men/Man/Homme.
-  if (lower.some((tag) => ["men", "man", "male", "homme", "masculin"].includes(tag))) return "men";
-  if (lower.some((tag) => ["women", "woman", "female", "femme", "feminin", "féminin"].includes(tag))) {
-    return "women";
-  }
+  const keys = genderKeysFromTags(tags);
+  // Badge: prefer an explicit Male/Female over Unisex-only when both are set.
+  if (keys.includes("men") && !keys.includes("women")) return "men";
+  if (keys.includes("women") && !keys.includes("men")) return "women";
+  if (keys.includes("men") && keys.includes("women")) return "unisex";
+  if (keys.includes("unisex")) return "unisex";
   return "all";
 }
 

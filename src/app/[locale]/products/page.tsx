@@ -142,7 +142,7 @@ export default async function ProductsPage({
       <section id="catalog" className="bg-[#f7f2ea] px-4 py-10 md:px-8 md:py-16">
         <div className="mx-auto max-w-[min(100%,82.5rem)]">
           <Suspense fallback={null}>
-            <ProductFilters key={catalogQuery(query)} locale={locale} groups={groups} />
+            <ProductFilters locale={locale} groups={groups} />
           </Suspense>
           <ProductGrid
             products={paging.items}

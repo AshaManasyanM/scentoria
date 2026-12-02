@@ -4,7 +4,7 @@ import type { Locale, Product, Testimonial } from "../types";
 import { hasStorefrontToken } from "./config";
 import { storefrontFetch } from "./fetch";
 import { publishedReviewSummaries, publishedReviews } from "./reviews";
-import { brandHandle as brandHandleFromMap, mapProduct } from "./map";
+import { brandHandle as brandHandleFromMap, genderKeysFromTags, mapProduct } from "./map";
 import { mockProducts, mockTestimonials } from "./mock";
 import { noteTiles } from "../note-tiles";
 import { popularBrands } from "../popular-brands";
@@ -988,6 +988,18 @@ export function catalogPriceBounds(products: Product[]) {
   };
 }
 
+/** Match Men/Women/Unisex filters against all gender tags + Target gender metafield labels. */
+function productMatchesGenderFilter(product: Product, genders: string[]) {
+  if (!genders.length) return true;
+  const keys = new Set(genderKeysFromTags(product.tags));
+  if (product.gender === "men" || product.gender === "women" || product.gender === "unisex") {
+    keys.add(product.gender);
+  }
+  // No gender signal → only show when no gender filter is active (already handled above).
+  if (!keys.size) return product.gender === "all";
+  return genders.some((gender) => keys.has(gender as "men" | "women" | "unisex"));
+}
+
 export function filterProducts(
   products: Product[],
   opts: {
@@ -1018,13 +1030,7 @@ export function filterProducts(
   const maxPrice = opts.maxPrice != null && opts.maxPrice !== "" ? Number(opts.maxPrice) : null;
 
   let list = products.filter((p) => {
-    if (
-      genders.length &&
-      !genders.some((g) => {
-        // Unisex stays only under Unisex — Men/Women are assigned manually when needed.
-        return p.gender === g || p.gender === "all";
-      })
-    ) {
+    if (genders.length && !productMatchesGenderFilter(p, genders)) {
       return false;
     }
     if (brands.length && !brands.some((b) => p.brand.toLowerCase() === b.toLowerCase())) {

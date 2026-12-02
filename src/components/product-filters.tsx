@@ -196,14 +196,12 @@ export function ProductFilters({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [brandQuery, setBrandQuery] = useState("");
   const [liveQuery, setLiveQuery] = useState(searchParams.get("q") ?? "");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const searchText = searchParams.get("q") ?? "";
-  const hasFilters =
-    Boolean(sort) ||
-    Boolean(searchText) ||
-    searchParams.getAll("brand").length > 0 ||
-    filterKeys.some((key) => selected[key]?.length);
 
   useEffect(() => {
+    // Don't clobber what the user is typing — that also steals the caret.
+    if (document.activeElement === searchInputRef.current) return;
     setLiveQuery(searchText);
   }, [searchText]);
 
@@ -257,11 +255,14 @@ export function ProductFilters({
     }, 280);
   }
 
-  function navigate(next: {
-    sort?: string;
-    selected?: Record<string, string[]>;
-    query?: string;
-  }) {
+  function navigate(
+    next: {
+      sort?: string;
+      selected?: Record<string, string[]>;
+      query?: string;
+    },
+    options?: { replace?: boolean; scrollCatalog?: boolean },
+  ) {
     const nextSort = next.sort ?? sort;
     const nextSelected = next.selected ?? selected;
     const nextQuery = (next.query ?? searchText).trim();
@@ -273,8 +274,10 @@ export function ProductFilters({
       (nextSelected[key] ?? []).forEach((value) => params.append(key, value));
     });
     const qs = params.toString();
-    router.push(path(locale, `${basePath}${qs ? `?${qs}` : ""}`), { scroll: false });
-    scrollToCatalog();
+    const href = path(locale, `${basePath}${qs ? `?${qs}` : ""}`);
+    if (options?.replace) router.replace(href, { scroll: false });
+    else router.push(href, { scroll: false });
+    if (options?.scrollCatalog !== false) scrollToCatalog();
   }
 
   function clear() {
@@ -317,7 +320,8 @@ export function ProductFilters({
     const trimmed = liveQuery.trim();
     if (trimmed === searchText.trim()) return;
     const timer = window.setTimeout(() => {
-      navigate({ query: liveQuery });
+      // Replace + no catalog scroll so typing keeps focus and caret.
+      navigate({ query: liveQuery }, { replace: true, scrollCatalog: false });
     }, 320);
     return () => window.clearTimeout(timer);
   }, [liveQuery, searchText]);
@@ -408,13 +412,14 @@ export function ProductFilters({
         <label className="block w-full min-w-0 sm:max-w-sm">
           <span className="text-sm text-[#083534]">{t.filterSearch}</span>
           <input
+            ref={searchInputRef}
             type="search"
             value={liveQuery}
             onChange={(event) => setLiveQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
               event.preventDefault();
-              navigate({ query: liveQuery });
+              navigate({ query: liveQuery }, { replace: true, scrollCatalog: false });
             }}
             placeholder={t.filterSearchPlaceholder}
             className="mt-2 h-11 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
@@ -445,15 +450,6 @@ export function ProductFilters({
               </svg>
             )}
           </button>
-          {hasFilters ? (
-            <button
-              type="button"
-              onClick={clear}
-              className="inline-flex h-11 shrink-0 items-center rounded-[2px] border border-[#D8D0C4] bg-[#F0EBE3] px-4 text-xs font-semibold uppercase tracking-[0.08em] text-[#083534]"
-            >
-              {t.filterClear}
-            </button>
-          ) : null}
         </div>
       </div>
 
