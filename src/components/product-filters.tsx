@@ -167,7 +167,6 @@ const filterRenderOrder = ["gender", "brand", "season", "occasion", "size"] as c
 
 type Draft = {
   selected: Record<string, string[]>;
-  query: string;
 };
 
 export function ProductFilters({
@@ -294,7 +293,6 @@ export function ProductFilters({
         gender: [...selected.gender],
         size: [...selected.size],
       },
-      query: searchText,
     });
     setDrawerEntered(false);
     setDrawerVisible(true);
@@ -303,72 +301,28 @@ export function ProductFilters({
 
   function applyDraft() {
     if (!draft) return;
-    navigate({ selected: draft.selected, query: draft.query });
+    navigate({ selected: draft.selected, query: liveQuery });
     closeDrawer();
   }
 
   function resetDraft() {
     setDraft({
       selected: { brand: [], occasion: [], season: [], gender: [], size: [] },
-      query: "",
     });
     clear();
     closeDrawer();
   }
 
   useEffect(() => {
-    if (draft) return;
     const trimmed = liveQuery.trim();
     if (trimmed === searchText.trim()) return;
     const timer = window.setTimeout(() => {
       navigate({ query: liveQuery });
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [liveQuery, draft, searchText]);
+  }, [liveQuery, searchText]);
 
   const activeSelected = draft?.selected ?? selected;
-  const activeQuery = draft ? draft.query : liveQuery;
-
-  function renderSearchField(mode: "live" | "draft") {
-    return (
-      <label className="mt-4 block">
-        <span className="text-sm text-[#083534]">{t.filterSearch}</span>
-        <input
-          type="search"
-          value={activeQuery}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (mode === "draft") {
-              setDraft((current) =>
-                current
-                  ? { ...current, query: value }
-                  : {
-                      selected: {
-                        brand: [...selected.brand],
-                        occasion: [...selected.occasion],
-                        season: [...selected.season],
-                        gender: [...selected.gender],
-                        size: [...selected.size],
-                      },
-                      query: value,
-                    },
-              );
-              return;
-            }
-            setLiveQuery(value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            if (mode === "draft") return;
-            navigate({ query: liveQuery });
-          }}
-          placeholder={t.filterSearchPlaceholder}
-          className="mt-2 h-11 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
-        />
-      </label>
-    );
-  }
 
   function renderGroups(mode: "live" | "draft") {
     const groupsById = new Map(groups.map((group) => [group.id, group]));
@@ -404,9 +358,7 @@ export function ProductFilters({
                     };
                     if (mode === "draft") {
                       setDraft((current) =>
-                        current
-                          ? { ...current, selected: nextSelected }
-                          : { selected: nextSelected, query: searchText },
+                        current ? { ...current, selected: nextSelected } : { selected: nextSelected },
                       );
                       return;
                     }
@@ -447,46 +399,62 @@ export function ProductFilters({
     );
   }
 
-  const activeCount =
-    filterKeys.reduce((sum, key) => sum + (selected[key]?.length ?? 0), 0) + (searchText.trim() ? 1 : 0);
+  const activeCount = filterKeys.reduce((sum, key) => sum + (selected[key]?.length ?? 0), 0);
 
   return (
     <>
-      {/* Top-right Sort + Filter controls */}
-      <div className="mb-6 flex flex-wrap items-end justify-end gap-3">
-        <SelectField
-          className="min-w-[10.5rem] w-[min(100%,14rem)]"
-          label={t.sortBy}
-          value={sort}
-          placeholder={t.sortSelect}
-          onChange={(value) => navigate({ sort: value })}
-          options={sortOptions}
-        />
-        <button
-          type="button"
-          onClick={openDrawer}
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[2px] border border-[#D8D0C4] bg-white px-4 text-sm text-[#083534]"
-        >
-          {t.filter}
-          {activeCount ? (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#083534] px-1.5 text-[11px] font-semibold leading-5 text-[#f7f2ea]">
-              {activeCount}
-            </span>
-          ) : (
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-              <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
-            </svg>
-          )}
-        </button>
-        {hasFilters ? (
+      {/* Search left, Sort + Filter right */}
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <label className="block w-full min-w-0 sm:max-w-sm">
+          <span className="text-sm text-[#083534]">{t.filterSearch}</span>
+          <input
+            type="search"
+            value={liveQuery}
+            onChange={(event) => setLiveQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              navigate({ query: liveQuery });
+            }}
+            placeholder={t.filterSearchPlaceholder}
+            className="mt-2 h-11 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
+          />
+        </label>
+        <div className="flex flex-wrap items-end justify-end gap-3">
+          <SelectField
+            className="min-w-[10.5rem] w-[min(100%,14rem)]"
+            label={t.sortBy}
+            value={sort}
+            placeholder={t.sortSelect}
+            onChange={(value) => navigate({ sort: value })}
+            options={sortOptions}
+          />
           <button
             type="button"
-            onClick={clear}
-            className="inline-flex h-11 shrink-0 items-center rounded-[2px] border border-[#D8D0C4] bg-[#F0EBE3] px-4 text-xs font-semibold uppercase tracking-[0.08em] text-[#083534]"
+            onClick={openDrawer}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[2px] border border-[#D8D0C4] bg-white px-4 text-sm text-[#083534]"
           >
-            {t.filterClear}
+            {t.filter}
+            {activeCount ? (
+              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#083534] px-1.5 text-[11px] font-semibold leading-5 text-[#f7f2ea]">
+                {activeCount}
+              </span>
+            ) : (
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
+              </svg>
+            )}
           </button>
-        ) : null}
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={clear}
+              className="inline-flex h-11 shrink-0 items-center rounded-[2px] border border-[#D8D0C4] bg-[#F0EBE3] px-4 text-xs font-semibold uppercase tracking-[0.08em] text-[#083534]"
+            >
+              {t.filterClear}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Filter sheet / panel */}
@@ -519,9 +487,8 @@ export function ProductFilters({
                 </svg>
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
-              {renderSearchField("draft")}
-              <div className="mt-4">{renderGroups("draft")}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-2">
+              {renderGroups("draft")}
             </div>
             <div className="shrink-0 space-y-3 border-t border-[#D8D0C4] bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <button

@@ -1028,14 +1028,38 @@ export function filterProducts(
     list = list.filter((product) => productMatchesTextQuery(product, opts.query || ""));
   }
 
-  if (opts.sort === "price-asc") {
-    list = [...list].sort((a, b) => Number(a.minPrice.amount) - Number(b.minPrice.amount));
-  } else if (opts.sort === "price-desc") {
-    list = [...list].sort((a, b) => Number(b.minPrice.amount) - Number(a.minPrice.amount));
+  if (opts.sort === "price-asc" || opts.sort === "price-desc") {
+    // Price sorts only include in-stock products, ordered by available variant prices.
+    list = list.filter(productIsInStock);
+    list = [...list].sort((a, b) => {
+      const left = inStockPrice(a);
+      const right = inStockPrice(b);
+      return opts.sort === "price-asc" ? left - right : right - left;
+    });
   } else if (opts.sort === "name") {
     list = [...list].sort((a, b) => a.title.localeCompare(b.title));
   }
   return list;
+}
+
+function variantIsInStock(variant: Product["variants"][number]) {
+  if (!variant.available) return false;
+  if (variant.quantity == null) return true;
+  return variant.quantity > 0;
+}
+
+function productIsInStock(product: Product) {
+  return product.variants.some(variantIsInStock);
+}
+
+/** Lowest price among variants that can actually be sold. */
+function inStockPrice(product: Product) {
+  const amounts = product.variants
+    .filter(variantIsInStock)
+    .map((variant) => Number(variant.price.amount))
+    .filter((amount) => Number.isFinite(amount));
+  if (amounts.length) return Math.min(...amounts);
+  return Number(product.minPrice.amount);
 }
 
 export function exactSearchFacet(
