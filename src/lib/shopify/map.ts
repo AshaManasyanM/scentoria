@@ -118,11 +118,14 @@ export function brandHandle(brand: string) {
 }
 
 function genderFromTags(tags: string[]): Product["gender"] {
-  const lower = tags.map((t) => t.toLowerCase());
+  const lower = tags.map((t) => t.toLowerCase().trim());
   // Unisex wins when present; Men/Women are not auto-inferred from Unisex.
-  if (lower.includes("unisex")) return "unisex";
-  if (lower.includes("men") || lower.includes("male")) return "men";
-  if (lower.includes("women") || lower.includes("female")) return "women";
+  if (lower.some((tag) => tag === "unisex" || tag === "unysex")) return "unisex";
+  // Shopify Target gender uses Male/Female; tags may also say Men/Man/Homme.
+  if (lower.some((tag) => ["men", "man", "male", "homme", "masculin"].includes(tag))) return "men";
+  if (lower.some((tag) => ["women", "woman", "female", "femme", "feminin", "féminin"].includes(tag))) {
+    return "women";
+  }
   return "all";
 }
 

@@ -107,8 +107,9 @@ export const COLLECTIONS_QUERY = `
 `;
 
 export const PRODUCTS_QUERY = `
-  query Products($first: Int!) {
-    products(first: $first) {
+  query Products($first: Int!, $after: String) {
+    products(first: $first, after: $after) {
+      pageInfo { hasNextPage endCursor }
       nodes { ${PRODUCT_FIELDS} }
     }
   }

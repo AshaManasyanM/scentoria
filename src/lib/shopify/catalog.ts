@@ -36,20 +36,44 @@ export type Catalog = {
 };
 
 type ProductsData = {
-  products: { nodes: Parameters<typeof mapProduct>[0][] };
+  products: {
+    pageInfo?: { hasNextPage: boolean; endCursor?: string | null };
+    nodes: Parameters<typeof mapProduct>[0][];
+  };
 };
+
+async function fetchAllProductNodes(locale: Locale) {
+  type Node = Parameters<typeof mapProduct>[0];
+  const nodes: Node[] = [];
+  let cursor: string | undefined;
+  // Storefront allows up to 250 per page — paginate until the catalog is complete.
+  for (let page = 0; page < 20; page += 1) {
+    const variables: { first: number; after?: string } = { first: 250 };
+    if (cursor) variables.after = cursor;
+    const data = (await storefrontFetch(PRODUCTS_QUERY, variables, { locale })) as ProductsData | null;
+    const batch: Node[] = data?.products?.nodes ?? [];
+    if (!batch.length) break;
+    nodes.push(...batch);
+    if (!data?.products?.pageInfo?.hasNextPage) break;
+    const next: string | null | undefined = data.products.pageInfo.endCursor;
+    if (!next) break;
+    cursor = next;
+  }
+  return nodes;
+}
 
 const loadCatalog = cache(async (locale: Locale): Promise<Catalog> => {
   if (hasStorefrontToken()) {
-    let data = await storefrontFetch<ProductsData>(PRODUCTS_QUERY, { first: 80 }, { locale });
+    let nodes = await fetchAllProductNodes(locale);
     // English fallback when a market language is not enabled in Shopify.
-    if (!data?.products?.nodes && locale !== "en") {
-      data = await storefrontFetch<ProductsData>(PRODUCTS_QUERY, { first: 80 }, { locale: "en" });
+    if (!nodes.length && locale !== "en") {
+      nodes = await fetchAllProductNodes("en");
     }
-    if (data?.products?.nodes) {
-      const products = await attachReviews(data.products.nodes.map(mapProduct));
+    if (nodes.length) {
+      const products = await attachReviews(nodes.map(mapProduct));
       return { products, source: products.length ? "shopify" : "empty" };
     }
+    return { products: [], source: "empty" };
   }
   return { products: await attachReviews(mockProducts), source: "sample" };
 });
