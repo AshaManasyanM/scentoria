@@ -5,7 +5,7 @@ import { useCart } from "@/components/cart-provider";
 import type { SavedAddress } from "@/lib/address-book";
 import { countryChoices, isCountryCode } from "@/lib/countries";
 import { isUsState, usStateChoices } from "@/lib/us-states";
-import { checkoutQuote, type CartCostQuote } from "@/lib/checkout-quote";
+import type { CartCostQuote } from "@/lib/checkout-quote";
 import { AUTH_EVENT, isLoggedIn, loadProfile, refreshSession } from "@/lib/auth";
 import { discountPercent, formatExactMoney, formatMoney } from "@/lib/format";
 import { getDict, isLocale } from "@/lib/i18n";
@@ -88,7 +88,6 @@ export default function CartPage() {
   const [shippingSelection, setShippingSelection] = useState<ShippingSelection[]>([]);
   const [shippingNotice, setShippingNotice] = useState("");
   const [ratesPending, setRatesPending] = useState(false);
-  const [shopifyCost, setShopifyCost] = useState<CartCostQuote | null>(null);
   const shippingCost = selectedShippingTotal(shippingOptions, shippingSelection);
   const cartKey = cart.lines.map((line) => `${line.merchandiseId}:${line.quantity}`).join("|");
   const currency = cart.lines[0]?.price.currencyCode ?? cart.subtotal?.currencyCode ?? "AMD";
@@ -112,11 +111,8 @@ export default function CartPage() {
     cart.total && Number(cart.total.amount) >= 0 && promoDiscount > 0
       ? Number(cart.total.amount)
       : Math.max(0, payable - Math.max(0, promoDiscount));
-  const quote = checkoutQuote(shopifyCost, {
-    products: discountedTotal,
-    shipping: shippingAmount(shippingCost, currency),
-    currency,
-  });
+  const shippingDue = shippingAmount(shippingCost, currency);
+  const totalExTax = discountedTotal + shippingDue;
 
   useEffect(() => {
     const active = cart.discountCodes?.find((item) => item.applicable)?.code;
@@ -218,7 +214,6 @@ export default function CartPage() {
               onReady={(result) => {
                 setShippingOptions(result.options);
                 setShippingSelection(result.selection);
-                setShopifyCost(result.cost);
                 setPayUrl(result.selectionMissing || !result.options.length ? null : result.checkoutUrl);
                 setShippingNotice(
                   result.notice
@@ -243,10 +238,9 @@ export default function CartPage() {
             ratesPending={ratesPending}
             initialUrl={payUrl}
             onBack={() => setStep(1)}
-            onChosen={(selection, options, url, cost) => {
+            onChosen={(selection, options, url) => {
               setShippingSelection(selection);
               setShippingOptions(options);
-              setShopifyCost(cost);
               setPayUrl(url);
               setShippingNotice("");
             }}
@@ -262,7 +256,7 @@ export default function CartPage() {
             payUrl={checkoutPayUrl}
             productsLabel={formatMoney(money(discountedTotal), locale)}
             shipping={shippingCost}
-            quote={quote}
+            totalExTax={money(totalExTax)}
             onBack={() => setStep(2)}
           />
         ) : null}
@@ -341,16 +335,23 @@ export default function CartPage() {
                   <dt>{t.delivery}</dt>
                   <dd className="text-white">{t.freeDelivery}</dd>
                 </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt>{t.tax}</dt>
+                  <dd className="text-right text-white">{t.taxAtCheckout}</dd>
+                </div>
               </dl>
 
-              <div className="mt-4 flex items-end justify-between gap-4 border-t border-white/15 pt-4">
-                <p className="text-sm text-white/80">{t.orderTotal}</p>
-                <div className="text-right">
-                  {promoDiscount > 0 ? (
-                    <p className="text-sm text-white/45 line-through">{formatMoney(money(originalTotal), locale)}</p>
-                  ) : null}
-                  <p className="text-2xl font-medium tracking-tight">{formatMoney(money(discountedTotal), locale)}</p>
+              <div className="mt-4 border-t border-white/15 pt-4">
+                <div className="flex items-end justify-between gap-4">
+                  <p className="text-sm text-white/80">{t.orderTotal}</p>
+                  <div className="text-right">
+                    {promoDiscount > 0 ? (
+                      <p className="text-sm text-white/45 line-through">{formatMoney(money(originalTotal), locale)}</p>
+                    ) : null}
+                    <p className="text-2xl font-medium tracking-tight">{formatMoney(money(discountedTotal), locale)}</p>
+                  </div>
                 </div>
+                <p className="mt-2 text-xs leading-5 text-white/55">{t.totalTaxNote}</p>
               </div>
 
               {cart.checkoutUrl ? (
@@ -457,7 +458,7 @@ function DeliveryStep({
     address1: "",
     city: "",
     zip: "",
-    countryCode: "AM",
+    countryCode: "US",
     provinceCode: "",
   });
   const [error, setError] = useState("");
@@ -704,7 +705,7 @@ function DeliveryStep({
             </label>
             <label className="text-xs text-white/70">
               {t.phone}
-              <input value={form.phone} onChange={(event) => set("phone", event.target.value)} className={`${field} mt-1`} />
+              <input required value={form.phone} onChange={(event) => set("phone", event.target.value)} className={`${field} mt-1`} />
             </label>
             <label className="text-xs text-white/70">
               {t.firstName}
@@ -771,11 +772,12 @@ function DeliveryStep({
             ) : null}
             <label className="text-xs text-white/70">
               {t.postalCode}
-              <input value={form.zip} onChange={(event) => set("zip", event.target.value)} className={`${field} mt-1`} />
+              <input required value={form.zip} onChange={(event) => set("zip", event.target.value)} className={`${field} mt-1`} />
             </label>
             <label className="text-xs text-white/70 sm:col-span-2">
               {t.country}
               <select
+                required
                 value={form.countryCode}
                 onChange={(event) => set("countryCode", event.target.value)}
                 className={`${field} mt-1 appearance-none bg-no-repeat pr-12 [background-position:right_22px_center] [background-size:14px_14px]`}
@@ -883,7 +885,7 @@ function ShippingStep({
   ratesPending: boolean;
   initialUrl: string | null;
   onBack: () => void;
-  onChosen: (selection: ShippingSelection[], options: ShippingChoice[], url: string, cost: CartCostQuote | null) => void;
+  onChosen: (selection: ShippingSelection[], options: ShippingChoice[], url: string) => void;
   onPay: (url: string) => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -934,7 +936,7 @@ function ShippingStep({
           currencyCode: match.currencyCode,
         };
       }));
-      onChosen(next, priced, data.checkoutUrl, data.cost ?? null);
+      onChosen(next, priced, data.checkoutUrl);
     } catch {
       setError(t.deliverySaveError);
     } finally {
@@ -1032,18 +1034,17 @@ function PaymentStep({
   payUrl,
   productsLabel,
   shipping,
-  quote,
+  totalExTax,
   onBack,
 }: {
   labels: ReturnType<typeof getDict>;
   payUrl: string;
   productsLabel: string;
   shipping: Money | null;
-  quote: ReturnType<typeof checkoutQuote>;
+  totalExTax: Money;
   onBack: () => void;
 }) {
   const payClass = "mt-5 flex h-12 items-center justify-center rounded-xl bg-white text-sm font-medium text-[#083534] disabled:opacity-60";
-  const shownTotal = quote.verified ? quote.total : quote.estimatedTotal;
   return (
     <div className="mt-6 rounded-[28px] bg-[#083534] px-4 py-5 text-white md:px-8 md:py-8">
       <button type="button" onClick={onBack} className="text-sm text-white/70">
@@ -1063,12 +1064,15 @@ function PaymentStep({
           </div>
           <div className="flex items-center justify-between gap-4">
             <dt>{t.tax}</dt>
-            <dd className="text-right text-white">{quote.tax ? formatExactMoney(quote.tax) : t.taxAtCheckout}</dd>
+            <dd className="text-right text-white">{t.taxAtCheckout}</dd>
           </div>
         </dl>
-        <div className="mt-4 flex items-end justify-between gap-4 border-t border-white/15 pt-4">
-          <p className="text-sm text-white/80">{quote.verified ? t.orderTotal : t.estimatedTotal}</p>
-          <p className="text-2xl font-medium tracking-tight">{shownTotal ? formatExactMoney(shownTotal) : "—"}</p>
+        <div className="mt-4 border-t border-white/15 pt-4">
+          <div className="flex items-end justify-between gap-4">
+            <p className="text-sm text-white/80">{t.orderTotal}</p>
+            <p className="text-2xl font-medium tracking-tight">{formatExactMoney(totalExTax)}</p>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-white/55">{t.totalTaxNote}</p>
         </div>
         <a href={payUrl} className={`${payClass} w-full`}>
           {t.payNow} →

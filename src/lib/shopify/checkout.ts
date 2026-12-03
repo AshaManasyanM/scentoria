@@ -227,7 +227,15 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
   const countryCode = input.countryCode.toUpperCase();
   const provinceCode = input.provinceCode?.trim().toUpperCase() ?? "";
   if (!id || !isCountryCode(countryCode)) return { ok: false as const, error: "save" as const };
-  if (!input.email.includes("@") || !input.firstName.trim() || !input.lastName.trim() || !input.address1.trim() || !input.city.trim()) {
+  if (
+    !input.email.includes("@") ||
+    !input.firstName.trim() ||
+    !input.lastName.trim() ||
+    !input.phone.trim() ||
+    !input.address1.trim() ||
+    !input.city.trim() ||
+    !input.zip.trim()
+  ) {
     return { ok: false as const, error: "address" as const };
   }
   if (countryCode === "US" && !isUsState(provinceCode)) return { ok: false as const, error: "address" as const };

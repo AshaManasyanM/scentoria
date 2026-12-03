@@ -84,30 +84,36 @@ export function ProductCard({
     </div>
   );
 
+  const heartIcon = (size: { width: number; height: number; className?: string }) => (
+    <svg
+      width={size.width}
+      height={size.height}
+      viewBox="0 0 25 22"
+      fill="none"
+      aria-hidden
+      className={size.className}
+    >
+      <path
+        d="M22.5737 1.49585C19.8979 -0.784421 15.9185 -0.374265 13.4624 2.15991L12.5005 3.15112L11.5386 2.15991C9.0874 -0.374265 5.10303 -0.784421 2.42725 1.49585C-0.63916 4.11304 -0.800293 8.8103 1.94385 11.6472L11.3921 21.4031C12.0024 22.033 12.9937 22.033 13.604 21.4031L23.0522 11.6472C25.8013 8.8103 25.6401 4.11304 22.5737 1.49585Z"
+        fill={saved ? "#c5a059" : "#ffffff"}
+        stroke={saved ? "#c5a059" : "#083534"}
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
+
   const heart = (
     <button
       type="button"
       aria-label={t.wishlist}
       onClick={onHeartClick}
-          className={
+      className={
         slider
-          ? "flex h-8 w-8 items-center justify-center text-[#f7f2ea]"
-          : "absolute right-5 top-5 z-10 rounded-full bg-white/90 p-1.5"
+          ? "flex h-8 w-8 items-center justify-center"
+          : "absolute right-5 top-5 z-10 rounded-full bg-[#083534]/45 p-1.5"
       }
     >
-      <svg
-        stroke="currentColor"
-        fill="currentColor"
-        strokeWidth="0"
-        viewBox="0 0 512 512"
-        height="20"
-        width="20"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden
-        className={saved ? "h-3.5 w-3.5 text-sale md:h-5 md:w-5" : "h-3.5 w-3.5 text-fg md:h-5 md:w-5"}
-      >
-        <path d="M458.4 64.3C400.6 15.7 311.3 23 256 79.3 200.7 23 111.4 15.6 53.6 64.3-21.6 127.6-10.6 230.8 43 285.5l175.4 178.7c10 10.2 23.4 15.9 37.6 15.9 14.3 0 27.6-5.6 37.6-15.8L469 285.6c53.5-54.7 64.7-157.9-10.6-221.3zm-23.6 187.5L259.4 430.5c-2.4 2.4-4.4 2.4-6.8 0L77.2 251.8c-36.5-37.2-43.9-107.6 7.3-150.7 38.9-32.7 98.9-27.8 136.5 10.5l35 35.7 35-35.7c37.8-38.5 97.8-43.2 136.5-10.6 51.1 43.1 43.5 113.9 7.3 150.8z" />
-      </svg>
+      {heartIcon({ width: 20, height: 18, className: "h-3.5 w-3.5 md:h-5 md:w-[22px]" })}
     </button>
   );
 
@@ -162,12 +168,7 @@ export function ProductCard({
               onClick={onHeartClick}
               className="shrink-0"
             >
-              <svg width="18" height="16" viewBox="0 0 25 22" fill="none" aria-hidden>
-                <path
-                  d="M22.5737 1.49585C19.8979 -0.784421 15.9185 -0.374265 13.4624 2.15991L12.5005 3.15112L11.5386 2.15991C9.0874 -0.374265 5.10303 -0.784421 2.42725 1.49585C-0.63916 4.11304 -0.800293 8.8103 1.94385 11.6472L11.3921 21.4031C12.0024 22.033 12.9937 22.033 13.604 21.4031L23.0522 11.6472C25.8013 8.8103 25.6401 4.11304 22.5737 1.49585Z"
-                  fill={saved ? "#c5a059" : "#083534"}
-                />
-              </svg>
+              {heartIcon({ width: 18, height: 16 })}
             </button>
           </div>
           <div className="mt-auto flex justify-center pt-3">
@@ -224,12 +225,7 @@ export function ProductCard({
               onClick={onHeartClick}
               className="shrink-0"
             >
-              <svg width="25" height="22" viewBox="0 0 25 22" fill="none" aria-hidden>
-                <path
-                  d="M22.5737 1.49585C19.8979 -0.784421 15.9185 -0.374265 13.4624 2.15991L12.5005 3.15112L11.5386 2.15991C9.0874 -0.374265 5.10303 -0.784421 2.42725 1.49585C-0.63916 4.11304 -0.800293 8.8103 1.94385 11.6472L11.3921 21.4031C12.0024 22.033 12.9937 22.033 13.604 21.4031L23.0522 11.6472C25.8013 8.8103 25.6401 4.11304 22.5737 1.49585Z"
-                  fill={saved ? "#c5a059" : "#F5F5F5"}
-                />
-              </svg>
+              {heartIcon({ width: 25, height: 22 })}
             </button>
           </div>
           <div className="mt-auto flex justify-center pt-4">

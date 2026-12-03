@@ -425,31 +425,36 @@ export function ProductFilters({
             className="mt-2 h-11 w-full rounded-[2px] border border-[#D8D0C4] bg-white px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/40"
           />
         </label>
-        <div className="flex flex-wrap items-end justify-end gap-3">
+        <div className="flex shrink-0 flex-nowrap items-end gap-3">
           <SelectField
-            className="min-w-[10.5rem] w-[min(100%,14rem)]"
+            className="w-[12.5rem] shrink-0"
             label={t.sortBy}
             value={sort}
             placeholder={t.sortSelect}
             onChange={(value) => navigate({ sort: value })}
             options={sortOptions}
           />
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[2px] border border-[#D8D0C4] bg-white px-4 text-sm text-[#083534]"
-          >
-            {t.filter}
-            {activeCount ? (
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#083534] px-1.5 text-[11px] font-semibold leading-5 text-[#f7f2ea]">
-                {activeCount}
-              </span>
-            ) : (
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-                <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
-              </svg>
-            )}
-          </button>
+          <div className="shrink-0">
+            <p className="text-sm text-transparent" aria-hidden>
+              {t.filter}
+            </p>
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="mt-2 inline-flex h-11 items-center gap-2 rounded-[2px] border border-[#D8D0C4] bg-white px-4 text-sm text-[#083534]"
+            >
+              {t.filter}
+              {activeCount ? (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#083534] px-1.5 text-[11px] font-semibold leading-5 text-[#f7f2ea]">
+                  {activeCount}
+                </span>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                  <path d="M4 7h16M7 12h10M10 17h4" strokeLinecap="round" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
