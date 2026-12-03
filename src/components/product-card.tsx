@@ -13,7 +13,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-function genderLabelsOnCard(product: Product, t: ReturnType<typeof getDict>) {
+function genderKeysOnProduct(product: Product) {
   const tags = product.tags.map((tag) => tag.toLowerCase().trim());
   const keys: Array<"men" | "women" | "unisex"> = [];
   if (tags.some((tag) => ["men", "man", "male", "homme", "masculin"].includes(tag))) keys.push("men");
@@ -25,7 +25,18 @@ function genderLabelsOnCard(product: Product, t: ReturnType<typeof getDict>) {
   ) {
     keys.push(product.gender);
   }
-  return keys.map((key) => (key === "men" ? t.men : key === "women" ? t.women : t.unisex)).join(" · ");
+  return keys;
+}
+
+function genderLabelsOnCard(
+  product: Product,
+  t: ReturnType<typeof getDict>,
+  highlight?: Array<"men" | "women" | "unisex">,
+) {
+  const keys = genderKeysOnProduct(product);
+  const matched = highlight?.length ? keys.filter((key) => highlight.includes(key)) : keys;
+  const shown = matched.length ? matched : keys;
+  return shown.map((key) => (key === "men" ? t.men : key === "women" ? t.women : t.unisex)).join(" · ");
 }
 
 function productDisplayName(brand: string | undefined, title: string) {
@@ -41,10 +52,12 @@ export function ProductCard({
   product,
   locale,
   variant = "grid",
+  highlightGenders,
 }: {
   product: Product;
   locale: Locale;
   variant?: "grid" | "slider" | "feature" | "catalog";
+  highlightGenders?: Array<"men" | "women" | "unisex">;
 }) {
   const t = getDict(locale);
   const router = useRouter();
@@ -133,7 +146,7 @@ export function ProductCard({
   );
 
   if (catalog) {
-    const categoryLabel = genderLabelsOnCard(product, t);
+    const categoryLabel = genderLabelsOnCard(product, t, highlightGenders);
     const titleOnly = (() => {
       const name = product.title.trim();
       const label = (product.brand || "").trim();

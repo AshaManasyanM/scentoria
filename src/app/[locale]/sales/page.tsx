@@ -90,6 +90,7 @@ export default async function SalesPage({
   });
   const paging = catalogSlice(list, query.page);
   if (paging.needsRedirect) redirect(catalogHref(locale, "/sales", query, paging.page));
+  const selectedGenders = Array.isArray(query.gender) ? query.gender : query.gender ? [query.gender] : [];
   const hasNarrowing =
     Boolean(textQuery) ||
     Boolean(query.note) ||
@@ -121,6 +122,11 @@ export default async function SalesPage({
             locale={locale}
             variant="catalog"
             emptyMessage={hasNarrowing ? t.noResultsCatalog : undefined}
+            highlightGenders={selectedGenders
+              .map((item) => item.toLowerCase())
+              .filter((item): item is "men" | "women" | "unisex" =>
+                item === "men" || item === "women" || item === "unisex",
+              )}
           />
           <CatalogPagination
             locale={locale}

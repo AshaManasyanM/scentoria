@@ -149,6 +149,11 @@ export default async function ProductsPage({
             locale={locale}
             variant="catalog"
             emptyMessage={hasNarrowing ? t.noResultsCatalog : undefined}
+            highlightGenders={selectedGenders
+              .map((item) => item.toLowerCase())
+              .filter((item): item is "men" | "women" | "unisex" =>
+                item === "men" || item === "women" || item === "unisex",
+              )}
           />
           <CatalogPagination
             locale={locale}

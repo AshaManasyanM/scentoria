@@ -7,11 +7,13 @@ export function ProductGrid({
   locale,
   variant = "grid",
   emptyMessage,
+  highlightGenders,
 }: {
   products: Product[];
   locale: Locale;
   variant?: "grid" | "feature" | "catalog";
   emptyMessage?: string;
+  highlightGenders?: Array<"men" | "women" | "unisex">;
 }) {
   const t = getDict(locale);
   if (!products.length) {
@@ -33,6 +35,7 @@ export function ProductGrid({
           product={product}
           locale={locale}
           variant={variant === "grid" ? "grid" : variant}
+          highlightGenders={highlightGenders}
         />
       ))}
     </div>
