@@ -7,7 +7,6 @@ import { countryChoices, isCountryCode } from "@/lib/countries";
 import { isUsState, usStateChoices } from "@/lib/us-states";
 import type { CartCostQuote } from "@/lib/checkout-quote";
 import { AUTH_EVENT, isLoggedIn, loadProfile, refreshSession } from "@/lib/auth";
-import { FREE_SHIPPING_MIN } from "@/lib/shipping";
 import { discountPercent, formatExactMoney, formatMoney } from "@/lib/format";
 import { getDict, isLocale } from "@/lib/i18n";
 import {
@@ -334,13 +333,11 @@ export default function CartPage() {
                 ) : null}
                 <div className="flex items-center justify-between gap-4">
                   <dt>{t.delivery}</dt>
-                  <dd className="text-right text-white">
-                    {discountedTotal >= FREE_SHIPPING_MIN ? t.freeShippingUnlocked : t.freeShippingLocked}
-                  </dd>
+                  <dd className="text-white">—</dd>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <dt>{t.tax}</dt>
-                  <dd className="text-right text-white">{t.taxAtCheckout}</dd>
+                  <dd className="text-white">—</dd>
                 </div>
               </dl>
               <p className="mt-2 text-xs leading-5 text-white/55">{t.freeShippingHint}</p>
@@ -1068,7 +1065,7 @@ function PaymentStep({
           </div>
           <div className="flex items-center justify-between gap-4">
             <dt>{t.tax}</dt>
-            <dd className="text-right text-white">{t.taxAtCheckout}</dd>
+            <dd className="text-white">—</dd>
           </div>
         </dl>
         <div className="mt-4 border-t border-white/15 pt-4">

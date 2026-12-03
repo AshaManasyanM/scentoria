@@ -13,6 +13,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+function genderLabelsOnCard(product: Product, t: ReturnType<typeof getDict>) {
+  const tags = product.tags.map((tag) => tag.toLowerCase().trim());
+  const keys: Array<"men" | "women" | "unisex"> = [];
+  if (tags.some((tag) => ["men", "man", "male", "homme", "masculin"].includes(tag))) keys.push("men");
+  if (tags.some((tag) => ["women", "woman", "female", "femme", "feminin", "féminin"].includes(tag))) keys.push("women");
+  if (tags.some((tag) => ["unisex", "unysex"].includes(tag))) keys.push("unisex");
+  if (
+    (product.gender === "men" || product.gender === "women" || product.gender === "unisex") &&
+    !keys.includes(product.gender)
+  ) {
+    keys.push(product.gender);
+  }
+  return keys.map((key) => (key === "men" ? t.men : key === "women" ? t.women : t.unisex)).join(" · ");
+}
+
 function productDisplayName(brand: string | undefined, title: string) {
   const name = title.trim();
   const label = (brand || "").trim();
@@ -118,14 +133,7 @@ export function ProductCard({
   );
 
   if (catalog) {
-    const categoryLabel =
-      product.gender === "men"
-        ? t.men
-        : product.gender === "women"
-          ? t.women
-          : product.gender === "unisex"
-            ? t.unisex
-            : "";
+    const categoryLabel = genderLabelsOnCard(product, t);
     const titleOnly = (() => {
       const name = product.title.trim();
       const label = (product.brand || "").trim();
