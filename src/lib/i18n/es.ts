@@ -231,10 +231,10 @@ export const es: EnDictionary = {
   noneInStock: "Sin stock",
   outOfStock: "Agotado",
   sellWithoutStock: "Sin stock, pero este tamaño aún se puede vender.",
-  freeDelivery: "Envío gratis $60+",
+  freeDelivery: "Envío gratis $75+",
   freeShippingUnlocked: "Gratis",
-  freeShippingLocked: "Gratis desde $60",
-  freeShippingHint: "Los pedidos de $60 o más tienen envío gratis.",
+  freeShippingLocked: "Gratis desde $75",
+  freeShippingHint: "Los pedidos de $75 o más tienen envío gratis.",
   original: "100% original",
   subscribeEyebrow: "Oferta de bienvenida",
   subscribeTitle: "Obtén un 10% de descuento en tu primer pedido",
@@ -431,7 +431,7 @@ export const es: EnDictionary = {
     },
     {
       q: "¿Cómo se realiza la entrega?",
-      a: "Los pedidos de $60 o más tienen envío gratis. La entrega está disponible en Ereván y en toda Armenia por mensajería o correo. El embalaje se cuida para que los frascos lleguen intactos.",
+      a: "Los pedidos de $75 o más tienen envío gratis. La entrega está disponible en Ereván y en toda Armenia por mensajería o correo. El embalaje se cuida para que los frascos lleguen intactos.",
     },
     {
       q: "¿Tienen muestras o versiones mini?",
