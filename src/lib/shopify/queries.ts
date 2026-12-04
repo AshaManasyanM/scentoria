@@ -223,6 +223,7 @@ export const CART_QUERY = `
     cart(id: $id) {
       id
       checkoutUrl
+      attributes { key value }
       ${CART_COST_FIELDS}
       lines(first: 50) {
         nodes {

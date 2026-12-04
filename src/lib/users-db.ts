@@ -87,6 +87,11 @@ async function openDatabase() {
       UNIQUE KEY users_shopify_sub_unique (shopify_sub)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+  await next.query(`
+    CREATE TABLE IF NOT EXISTS welcome_browser_redemptions (
+      browser_hash CHAR(64) NOT NULL PRIMARY KEY
+    ) ENGINE=InnoDB
+  `);
   try {
     await next.query(`ALTER TABLE users ADD COLUMN shopify_sub VARCHAR(255) NULL`);
   } catch {
@@ -522,4 +527,13 @@ export async function addStatVote(handle: string, category: string, optionKey: s
     [handle, category, optionKey, voterId, new Date().toISOString()],
   );
   return true;
+}
+
+export async function rememberWelcomeRedemption(browserHash: string) {
+  const db = await database();
+  await db.execute("INSERT IGNORE INTO welcome_browser_redemptions (browser_hash) VALUES (?)", [browserHash]);
+}
+
+export async function browserRedeemedWelcomeOffer(browserHash: string) {
+  return Boolean(await first("SELECT browser_hash FROM welcome_browser_redemptions WHERE browser_hash = ?", [browserHash]));
 }

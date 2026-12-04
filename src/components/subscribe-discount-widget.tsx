@@ -16,6 +16,7 @@ export function SubscribeDiscountWidget({ locale }: { locale: Locale }) {
   const t = getDict(locale);
   const { applyPromo } = useCart();
   const appliedRef = useRef("");
+  const [eligible, setEligible] = useState(false);
   const [mode, setMode] = useState<Mode>("hidden");
   const [email, setEmail] = useState("");
   const [phase, setPhase] = useState<Phase>("form");
@@ -37,45 +38,84 @@ export function SubscribeDiscountWidget({ locale }: { locale: Locale }) {
   };
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const welcome = params.get("welcome");
-    if (welcome) {
-      setCode(welcome);
-      setPhase("code");
-      setMode("modal");
-      autoApplyCode(welcome);
-      try {
-        localStorage.setItem(STORAGE_KEY, "subscribed");
-      } catch {
-        // ignore
+    let initialized = false;
+    let current: AbortController | undefined;
+    let timer: number | undefined;
+
+    const initializeOffer = () => {
+      if (initialized) return;
+      initialized = true;
+      const params = new URLSearchParams(window.location.search);
+      const welcome = params.get("welcome");
+      if (welcome) {
+        setCode(welcome);
+        setPhase("code");
+        setMode("modal");
+        autoApplyCode(welcome);
+        try {
+          localStorage.setItem(STORAGE_KEY, "subscribed");
+        } catch {
+          // ignore
+        }
+        return;
       }
-      return;
-    }
 
-    let saved = "";
-    let savedCode = "";
-    try {
-      saved = localStorage.getItem(STORAGE_KEY) || "";
-      savedCode = localStorage.getItem(CODE_KEY) || "";
-    } catch {
-      saved = "";
-      savedCode = "";
-    }
+      let saved = "";
+      let savedCode = "";
+      try {
+        saved = localStorage.getItem(STORAGE_KEY) || "";
+        savedCode = localStorage.getItem(CODE_KEY) || "";
+      } catch {
+        saved = "";
+        savedCode = "";
+      }
 
-    if (savedCode) {
-      setCode(savedCode);
-      autoApplyCode(savedCode);
-    }
+      if (savedCode) {
+        setCode(savedCode);
+        autoApplyCode(savedCode);
+      }
 
-    if (saved === "subscribed") return;
-    if (saved === "corner" || saved === "dismissed") {
-      setMode("corner");
-      return;
-    }
+      if (saved === "subscribed") return;
+      if (saved === "corner" || saved === "dismissed") {
+        setMode("corner");
+        return;
+      }
 
-    const timer = window.setTimeout(() => setMode("modal"), 2500);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once on mount / welcome link
+      timer = window.setTimeout(() => setMode("modal"), 2500);
+    };
+
+    const checkRedemption = async () => {
+      current?.abort();
+      const controller = new AbortController();
+      current = controller;
+      try {
+        const response = await fetch("/api/welcome-offer", { cache: "no-store", signal: controller.signal });
+        const data = response.ok ? await response.json() : null;
+        if (controller.signal.aborted) return;
+        const canShow = data?.redeemed === false;
+        setEligible(canShow);
+        if (canShow) initializeOffer();
+      } catch {
+        if (!controller.signal.aborted) setEligible(false);
+      }
+    };
+    const onReturn = () => {
+      setEligible(false);
+      void checkRedemption();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) onReturn();
+    };
+    void checkRedemption();
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      current?.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("focus", onReturn);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialize saved offers once per mount
   }, []);
 
   const persist = (value: string) => {
@@ -142,7 +182,7 @@ export function SubscribeDiscountWidget({ locale }: { locale: Locale }) {
     }
   };
 
-  if (mode === "hidden") return null;
+  if (!eligible || mode === "hidden") return null;
 
   if (mode === "corner") {
     return (

@@ -12,6 +12,10 @@ import {
 } from "./queries";
 import { getCatalog } from "./catalog";
 import { brandFromVendor } from "./map";
+import {
+  isWelcomeDiscount, welcomeBrowserCookieOptions, welcomeBrowserHash, welcomeBrowserTokenForCart,
+  WELCOME_BROWSER_ATTRIBUTE, WELCOME_BROWSER_COOKIE,
+} from "./welcome-offer";
 
 const CART_COOKIE = "scentoria_cart_id";
 const LOCAL_COOKIE = "scentoria_local_cart";
@@ -20,7 +24,6 @@ const PROMO_COOKIE = "scentoria_promo_code";
 
 export const BOTTLE_COLOR_ATTR = "Bottle color";
 export const RANDOM_BOTTLE_COLOR = "random";
-export const WELCOME_DISCOUNT_CODE = (process.env.NEXT_PUBLIC_SUBSCRIBE_DISCOUNT_CODE || "WELCOME10").trim();
 export const WELCOME_DISCOUNT_PERCENT = Math.min(
   100,
   Math.max(0, Number(process.env.NEXT_PUBLIC_SUBSCRIBE_DISCOUNT_PERCENT || "10") || 10),
@@ -111,7 +114,7 @@ function withLocalPromo(cart: Cart, code: string): Cart {
   }
   const currency = cart.lines[0]?.price.currencyCode || "USD";
   const subtotal = cart.lines.reduce((sum, line) => sum + Number(line.price.amount) * line.quantity, 0);
-  const welcome = normalized.toUpperCase() === WELCOME_DISCOUNT_CODE.toUpperCase();
+  const welcome = isWelcomeDiscount(normalized);
   if (!welcome || !(WELCOME_DISCOUNT_PERCENT > 0)) {
     return {
       ...cart,
@@ -173,6 +176,7 @@ export async function getCart(cartIdOverride?: string): Promise<Cart> {
     cart: {
       id: string;
       checkoutUrl: string;
+      attributes: { key: string; value: string }[];
       discountCodes?: { code: string; applicable: boolean }[];
       cost?: {
         subtotalAmount?: Money | null;
@@ -204,10 +208,36 @@ export async function getCart(cartIdOverride?: string): Promise<Cart> {
     return { id: null, checkoutUrl: null, lines: [] };
   }
 
+  const browserToken = jar.get(WELCOME_BROWSER_COOKIE)?.value;
+  const token = browserToken && welcomeBrowserHash(browserToken) ? browserToken : welcomeBrowserTokenForCart(id);
+  const hash = welcomeBrowserHash(token);
+  const attribute = data.cart.attributes.find((item) => item.key === WELCOME_BROWSER_ATTRIBUTE);
+  let checkoutUrl = data.cart.checkoutUrl;
+  if (hash && attribute?.value !== hash) {
+    const attributes = data.cart.attributes.filter((item) => item.key !== WELCOME_BROWSER_ATTRIBUTE);
+    attributes.push({ key: WELCOME_BROWSER_ATTRIBUTE, value: hash });
+    const updated = await storefrontFetch<{ cartAttributesUpdate: CartMutationResult }>(
+      `mutation WelcomeBrowser($cartId: ID!, $attributes: [AttributeInput!]!) {
+        cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
+          cart { id checkoutUrl }
+          userErrors { message }
+        }
+      }`,
+      { cartId: id, attributes },
+      { fresh: true },
+    );
+    const payload = updated?.cartAttributesUpdate;
+    if (payload?.cart && !payload.userErrors.length) {
+      checkoutUrl = payload.cart.checkoutUrl || checkoutUrl;
+    }
+  }
+
+  if (token !== browserToken) jar.set(WELCOME_BROWSER_COOKIE, token, welcomeBrowserCookieOptions);
+
   const desired = await readDesired();
   const mapped: Cart = {
     id: data.cart.id,
-    checkoutUrl: shopifyCheckoutUrl(data.cart.checkoutUrl),
+    checkoutUrl: shopifyCheckoutUrl(checkoutUrl),
     discountCodes: data.cart.discountCodes ?? [],
     subtotal: data.cart.cost?.subtotalAmount ?? null,
     total: data.cart.cost?.totalAmount ?? null,

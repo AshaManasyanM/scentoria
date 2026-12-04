@@ -133,3 +133,9 @@ This paginates all Admin products, groups by Vendor, ensures Collection + `brand
 **Unisex** products stay under the Unisex filter only. The webhook does **not** auto-add `Men` / `Women` tags. Add those yourself on a product when you want it to also appear under Men or Women.
 
 If older Unisex products still have leftover `Men` / `Women` tags from the previous auto-tagger, remove those tags in Shopify Admin when you want Unisex-only.
+
+## Welcome Offer redemption
+
+- Give the Shopify Admin API app access to orders (`read_orders`) and the protected customer data needed to look up orders by email. Request `read_all_orders` alongside `read_orders` so redemption checks include orders older than Shopify's default 60-day window.
+- Send the `orders/create` and `orders/updated` webhooks to `https://YOUR_DOMAIN/api/webhooks/shopify` using the existing webhook signing secret. Include the full payload, or include `confirmed`, `test`, `discount_codes`, and `note_attributes` if limiting fields.
+- The storefront associates new checkouts with a browser cookie via a Shopify cart attribute. Guest orders placed before this tracking was in place can only be recognized through signed-in order history.
