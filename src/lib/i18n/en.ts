@@ -136,7 +136,7 @@ export const en = {
   nextPayment: "Next: checkout",
   tax: "Tax",
   taxAtCheckout: "Calculated at checkout",
-  taxAfterAddress: "Calculated after shipping address is entered.",
+  taxAfterAddress: "Enter shipping address",
   taxCalculating: "Calculating…",
   estimatedTaxNote: "Includes estimated tax. Shopify Checkout confirms the final amount charged.",
   totalTaxNote: "This total excludes tax. Tax is calculated in checkout.",

@@ -143,7 +143,7 @@ export const hy: EnDictionary = {
   nextPayment: "Հաջորդը՝ վճարում",
   tax: "Հարկ",
   taxAtCheckout: "Կհաշվարկվի վճարման ժամանակ",
-  taxAfterAddress: "Կհաշվարկվի առաքման հասցեն մուտքագրելուց հետո։",
+  taxAfterAddress: "Մուտքագրեք առաքման հասցեն",
   taxCalculating: "Հաշվարկվում է…",
   estimatedTaxNote: "Ներառում է մոտավոր հարկը։ Վերջնական գումարը հաստատում է Shopify Checkout-ը։",
   totalTaxNote: "Այս գումարը առանց հարկի է։ Հարկը հաշվարկվում է վճարման ժամանակ։",
