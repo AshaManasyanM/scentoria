@@ -5,7 +5,7 @@ import { useCart } from "@/components/cart-provider";
 import type { SavedAddress } from "@/lib/address-book";
 import { countryChoices, isCountryCode } from "@/lib/countries";
 import { isUsState, usStateChoices } from "@/lib/us-states";
-import type { CartCostQuote } from "@/lib/checkout-quote";
+import { taxSummary, type CartCostQuote, type QuoteMoney, type TaxEstimate } from "@/lib/checkout-quote";
 import { AUTH_EVENT, isLoggedIn, loadProfile, refreshSession } from "@/lib/auth";
 import { discountPercent, formatExactMoney, formatMoney } from "@/lib/format";
 import { getDict, isLocale } from "@/lib/i18n";
@@ -88,6 +88,8 @@ export default function CartPage() {
   const [shippingSelection, setShippingSelection] = useState<ShippingSelection[]>([]);
   const [shippingNotice, setShippingNotice] = useState("");
   const [ratesPending, setRatesPending] = useState(false);
+  // Shopify's tax for the saved address + chosen rate, tagged with the bag/discount it was calculated for.
+  const [deliveryTax, setDeliveryTax] = useState<{ key: string; tax: QuoteMoney | null } | null>(null);
   const shippingCost = selectedShippingTotal(shippingOptions, shippingSelection);
   const cartKey = cart.lines.map((line) => `${line.merchandiseId}:${line.quantity}`).join("|");
   const currency = cart.lines[0]?.price.currencyCode ?? cart.subtotal?.currencyCode ?? "AMD";
@@ -113,6 +115,13 @@ export default function CartPage() {
       : Math.max(0, payable - Math.max(0, promoDiscount));
   const shippingDue = shippingAmount(shippingCost, currency);
   const totalExTax = discountedTotal + shippingDue;
+  // Anything that changes the taxable amount. A tax figure calculated for an older key is not shown.
+  const quoteKey = `${cartKey}#${appliedCode.trim().toUpperCase()}#${cart.discountAmount?.amount ?? ""}`;
+  const deliveryEstimate: TaxEstimate = ratesPending
+    ? { status: "loading" }
+    : deliveryTax && deliveryTax.key === quoteKey && deliveryTax.tax
+      ? { status: "ready", tax: deliveryTax.tax }
+      : { status: "unavailable" };
 
   useEffect(() => {
     const active = cart.discountCodes?.find((item) => item.applicable)?.code;
@@ -206,12 +215,13 @@ export default function CartPage() {
               locale={locale}
               labels={t}
               step={step}
-              cartKey={cartKey}
+              quoteKey={quoteKey}
               preference={shippingSelection}
               onPending={setRatesPending}
               onBack={() => setStep(0)}
               productsLabel={formatMoney(money(products), locale)}
               onReady={(result) => {
+                setDeliveryTax({ key: result.key, tax: result.tax });
                 setShippingOptions(result.options);
                 setShippingSelection(result.selection);
                 setPayUrl(result.selectionMissing || !result.options.length ? null : result.checkoutUrl);
@@ -237,8 +247,12 @@ export default function CartPage() {
             notice={shippingNotice}
             ratesPending={ratesPending}
             initialUrl={payUrl}
+            productsLabel={formatMoney(money(discountedTotal), locale)}
+            totalExTax={money(totalExTax)}
+            tax={deliveryEstimate}
             onBack={() => setStep(1)}
-            onChosen={(selection, options, url) => {
+            onChosen={(selection, options, url, tax) => {
+              setDeliveryTax({ key: quoteKey, tax });
               setShippingSelection(selection);
               setShippingOptions(options);
               setPayUrl(url);
@@ -257,6 +271,7 @@ export default function CartPage() {
             productsLabel={formatMoney(money(discountedTotal), locale)}
             shipping={shippingCost}
             totalExTax={money(totalExTax)}
+            tax={deliveryEstimate}
             onBack={() => setStep(2)}
           />
         ) : null}
@@ -406,8 +421,63 @@ type DeliveryRates = {
   selection: ShippingSelection[];
   selectionMissing: boolean;
   cost: CartCostQuote | null;
+  tax: QuoteMoney | null;
+  /** The quote key the rates and tax were calculated for. */
+  key: string;
   notice?: string;
 };
+
+function TaxRow({ labels: t, estimate }: { labels: ReturnType<typeof getDict>; estimate: TaxEstimate }) {
+  const value =
+    estimate.status === "ready"
+      ? formatExactMoney(estimate.tax)
+      : estimate.status === "loading"
+        ? t.taxCalculating
+        : estimate.status === "incomplete"
+          ? t.taxAfterAddress
+          : t.taxAtCheckout;
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <dt>{t.tax}</dt>
+      <dd aria-live="polite" className={`max-w-[65%] text-right ${estimate.status === "ready" ? "text-white" : "text-xs leading-5 text-white/70"}`}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function SummaryTotal({
+  labels: t,
+  totalExTax,
+  estimate,
+}: {
+  labels: ReturnType<typeof getDict>;
+  totalExTax: Money;
+  estimate: TaxEstimate;
+}) {
+  const summary = taxSummary(totalExTax, estimate);
+  return (
+    <div className="mt-4 border-t border-white/15 pt-4">
+      <div className="flex items-end justify-between gap-4">
+        <p className="text-sm text-white/80">{summary.includesTax ? t.estimatedTotal : t.orderTotal}</p>
+        <p className="text-2xl font-medium tracking-tight">{formatExactMoney(summary.total)}</p>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-white/55">{summary.includesTax ? t.estimatedTaxNote : t.totalTaxNote}</p>
+    </div>
+  );
+}
+
+/** The address as Shopify needs it for tax, or "" while it is incomplete. */
+function taxAddressKey(form: { address1: string; city: string; zip: string; countryCode: string; provinceCode: string }) {
+  const address1 = form.address1.trim();
+  const city = form.city.trim();
+  const zip = form.zip.trim();
+  const countryCode = form.countryCode.trim().toUpperCase();
+  const provinceCode = form.provinceCode.trim().toUpperCase();
+  if (!address1 || !city || !zip || !isCountryCode(countryCode)) return "";
+  if (countryCode === "US" && !isUsState(provinceCode)) return "";
+  return JSON.stringify({ address1, city, zip, countryCode, provinceCode });
+}
 
 function shippingAmount(money: Money | null, currency: string) {
   if (!money || money.currencyCode !== currency) return 0;
@@ -434,7 +504,7 @@ function DeliveryStep({
   locale,
   labels: t,
   step,
-  cartKey,
+  quoteKey,
   preference,
   onPending,
   onBack,
@@ -444,7 +514,7 @@ function DeliveryStep({
   locale: Locale;
   labels: ReturnType<typeof getDict>;
   step: number;
-  cartKey: string;
+  quoteKey: string;
   preference: ShippingSelection[];
   onPending: (pending: boolean) => void;
   onBack: () => void;
@@ -474,6 +544,14 @@ function DeliveryStep({
   const requestId = useRef(0);
   const countries = useMemo(() => countryChoices(locale), [locale]);
   const states = useMemo(() => usStateChoices(), []);
+  const [addressTax, setAddressTax] = useState<{ key: string; estimate: TaxEstimate } | null>(null);
+  const taxAddress = taxAddressKey(form);
+  const taxRequestKey = taxAddress ? `${taxAddress}#${quoteKey}` : "";
+  const addressEstimate: TaxEstimate = !taxRequestKey
+    ? { status: "incomplete" }
+    : addressTax?.key === taxRequestKey
+      ? addressTax.estimate
+      : { status: "loading" };
   const field = "h-11 w-full rounded-xl border border-white/20 bg-black/20 px-3 text-sm text-white outline-none placeholder:text-white/40";
 
   useEffect(() => {
@@ -535,6 +613,39 @@ function DeliveryStep({
       controller.abort();
     };
   }, [form.address1]);
+
+  // Ask Shopify for tax once the address is complete, and again whenever it, the bag, or the discount changes.
+  useEffect(() => {
+    if (step !== 1 || !taxRequestKey) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      let estimate: TaxEstimate = { status: "unavailable" };
+      try {
+        const res = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "tax",
+            address: {
+              ...(JSON.parse(taxAddress) as Record<string, string>),
+              firstName: formRef.current.firstName.trim(),
+              lastName: formRef.current.lastName.trim(),
+            },
+          }),
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as { ok?: boolean; tax?: QuoteMoney };
+        if (res.ok && data.ok && data.tax) estimate = { status: "ready", tax: data.tax };
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (!controller.signal.aborted) setAddressTax({ key: taxRequestKey, estimate });
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [step, taxRequestKey, taxAddress]);
 
   function applyAddress(match: AddressSuggestion) {
     pickedAddress.current = match.address1;
@@ -614,6 +725,7 @@ function DeliveryStep({
         selection?: ShippingSelection[];
         selectionMissing?: boolean;
         cost?: CartCostQuote | null;
+        tax?: QuoteMoney | null;
       };
       if (id !== requestId.current) return;
       if (!data.ok || !data.checkoutUrl || !data.options) {
@@ -631,7 +743,7 @@ function DeliveryStep({
                     : t.deliverySaveError;
         setError(message);
         if (ratedKey.current) {
-          onReady({ options: [], checkoutUrl: "", selection: [], selectionMissing: false, cost: null, notice: message });
+          onReady({ options: [], checkoutUrl: "", selection: [], selectionMissing: false, cost: null, tax: null, key, notice: message });
         }
         return;
       }
@@ -642,12 +754,14 @@ function DeliveryStep({
         selection: data.selection ?? [],
         selectionMissing: Boolean(data.selectionMissing),
         cost: data.cost ?? null,
+        tax: data.tax ?? null,
+        key,
       });
     } catch {
       if (id === requestId.current) {
         setError(t.deliverySaveError);
         if (ratedKey.current) {
-          onReady({ options: [], checkoutUrl: "", selection: [], selectionMissing: false, cost: null, notice: t.deliverySaveError });
+          onReady({ options: [], checkoutUrl: "", selection: [], selectionMissing: false, cost: null, tax: null, key, notice: t.deliverySaveError });
         }
       }
     } finally {
@@ -659,15 +773,15 @@ function DeliveryStep({
   }
 
   useEffect(() => {
-    if (step < 2 || !ratedKey.current || ratedKey.current === cartKey) return;
-    void requestRates(formRef.current, cartKey);
-    // Rates are refreshed only after the cart itself changes.
+    if (step < 2 || !ratedKey.current || ratedKey.current === quoteKey) return;
+    void requestRates(formRef.current, quoteKey);
+    // Rates and tax are refreshed only after the bag or its discount changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartKey, step]);
+  }, [quoteKey, step]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    void requestRates(form, cartKey);
+    void requestRates(form, quoteKey);
   }
 
   return (
@@ -804,6 +918,7 @@ function DeliveryStep({
               <dt>{t.delivery}</dt>
               <dd className="text-white">—</dd>
             </div>
+            <TaxRow labels={t} estimate={addressEstimate} />
           </dl>
           <button type="submit" disabled={pending} className="mt-5 flex h-12 items-center justify-center rounded-xl bg-white text-sm font-medium text-[#083534] disabled:opacity-60">
             {pending ? t.shippingLoading : `${t.nextDelivery} →`}
@@ -875,6 +990,9 @@ function ShippingStep({
   notice,
   ratesPending,
   initialUrl,
+  productsLabel,
+  totalExTax,
+  tax,
   onBack,
   onChosen,
   onPay,
@@ -885,14 +1003,18 @@ function ShippingStep({
   notice: string;
   ratesPending: boolean;
   initialUrl: string | null;
+  productsLabel: string;
+  totalExTax: Money;
+  tax: TaxEstimate;
   onBack: () => void;
-  onChosen: (selection: ShippingSelection[], options: ShippingChoice[], url: string) => void;
+  onChosen: (selection: ShippingSelection[], options: ShippingChoice[], url: string, tax: QuoteMoney | null) => void;
   onPay: (url: string) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const cost = selectedShippingTotal(options, selection);
   const ready = Boolean(cost && initialUrl && !ratesPending && !pending);
+  const estimate: TaxEstimate = pending ? { status: "loading" } : tax;
 
   async function choose(option: ShippingChoice) {
     if (ratesPending || pending) return;
@@ -921,6 +1043,7 @@ function ShippingStep({
           currencyCode: string;
         }[];
         cost?: CartCostQuote | null;
+        tax?: QuoteMoney | null;
       };
       if (!data.ok || !data.checkoutUrl || !data.confirmed) {
         setError(data.error === "unavailable" ? t.shippingSelectionGone : t.shippingUpdateError);
@@ -937,7 +1060,7 @@ function ShippingStep({
           currencyCode: match.currencyCode,
         };
       }));
-      onChosen(next, priced, data.checkoutUrl);
+      onChosen(next, priced, data.checkoutUrl, data.tax ?? null);
     } catch {
       setError(t.deliverySaveError);
     } finally {
@@ -1009,10 +1132,16 @@ function ShippingStep({
         <aside className="flex w-full shrink-0 flex-col rounded-[22px] border border-white/25 p-4 lg:w-[360px] lg:p-5">
           <dl className="space-y-3 text-sm text-white/80">
             <div className="flex items-center justify-between gap-4">
+              <dt>{t.productsTotal}</dt>
+              <dd className="text-white">{productsLabel}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
               <dt>{t.delivery}</dt>
               <dd className="text-white">{cost ? (Number(cost.amount) === 0 ? t.shippingFree : formatExactMoney(cost)) : "—"}</dd>
             </div>
+            <TaxRow labels={t} estimate={estimate} />
           </dl>
+          <SummaryTotal labels={t} totalExTax={totalExTax} estimate={estimate} />
           <button
             type="button"
             disabled={!ready}
@@ -1036,6 +1165,7 @@ function PaymentStep({
   productsLabel,
   shipping,
   totalExTax,
+  tax,
   onBack,
 }: {
   labels: ReturnType<typeof getDict>;
@@ -1043,6 +1173,7 @@ function PaymentStep({
   productsLabel: string;
   shipping: Money | null;
   totalExTax: Money;
+  tax: TaxEstimate;
   onBack: () => void;
 }) {
   const payClass = "mt-5 flex h-12 items-center justify-center rounded-xl bg-white text-sm font-medium text-[#083534] disabled:opacity-60";
@@ -1063,18 +1194,9 @@ function PaymentStep({
               {shipping ? (Number(shipping.amount) === 0 ? t.shippingFree : formatExactMoney(shipping)) : "—"}
             </dd>
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <dt>{t.tax}</dt>
-            <dd className="text-white">—</dd>
-          </div>
+          <TaxRow labels={t} estimate={tax} />
         </dl>
-        <div className="mt-4 border-t border-white/15 pt-4">
-          <div className="flex items-end justify-between gap-4">
-            <p className="text-sm text-white/80">{t.orderTotal}</p>
-            <p className="text-2xl font-medium tracking-tight">{formatExactMoney(totalExTax)}</p>
-          </div>
-          <p className="mt-2 text-xs leading-5 text-white/55">{t.totalTaxNote}</p>
-        </div>
+        <SummaryTotal labels={t} totalExTax={totalExTax} estimate={tax} />
         <a href={payUrl} className={`${payClass} w-full`}>
           {t.payNow} →
         </a>

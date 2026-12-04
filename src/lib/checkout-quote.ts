@@ -81,3 +81,29 @@ export function costWithCalculatedTax(
     totalAmountEstimated: true,
   };
 }
+
+/** What the summary shows on the Tax row. */
+export type TaxEstimate =
+  | { status: "incomplete" }
+  | { status: "loading" }
+  | { status: "ready"; tax: QuoteMoney }
+  | { status: "unavailable" };
+
+/**
+ * Builds the summary's Tax row and total. The tax is added only when Shopify returned a usable amount
+ * in the order's currency; otherwise the total stays tax-exclusive. Shopify Checkout still decides the amount charged.
+ */
+export function taxSummary(
+  totalExTax: QuoteMoney,
+  estimate: TaxEstimate,
+): { tax: TaxEstimate; total: QuoteMoney; includesTax: boolean } {
+  if (estimate.status !== "ready") return { tax: estimate, total: totalExTax, includesTax: false };
+  const base = cents(totalExTax.amount);
+  const tax = money(estimate.tax) && estimate.tax.currencyCode === totalExTax.currencyCode ? cents(estimate.tax.amount) : null;
+  if (base == null || tax == null || tax < 0) return { tax: { status: "unavailable" }, total: totalExTax, includesTax: false };
+  return {
+    tax: { status: "ready", tax: { amount: (tax / 100).toFixed(2), currencyCode: estimate.tax.currencyCode } },
+    total: { amount: ((base + tax) / 100).toFixed(2), currencyCode: totalExTax.currencyCode },
+    includesTax: true,
+  };
+}

@@ -56,12 +56,16 @@ export async function calculateSalesTax(input: {
   lines: TaxLine[];
   address: TaxAddress;
   shipping?: { title: string; amount: string; currencyCode: string } | null;
+  /** Codes Shopify should apply, so tax is charged on the discounted price. Unknown codes are ignored by Shopify. */
+  discountCodes?: string[];
 }): Promise<TaxMoney | null> {
   const lines = input.lines.filter((line) => line.variantId && line.quantity > 0);
   if (!lines.length || !input.address.address1 || !input.address.city || !input.address.countryCode) return null;
+  const discountCodes = [...new Set((input.discountCodes ?? []).map((code) => code.trim()).filter(Boolean))];
   const variables = {
     input: {
       taxExempt: false,
+      ...(discountCodes.length ? { discountCodes } : {}),
       lineItems: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
       shippingAddress: {
         firstName: input.address.firstName,

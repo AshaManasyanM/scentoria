@@ -1,7 +1,7 @@
 import { clientKey, consumeLimit, readJson, tooManyRequests } from "@/lib/rate-limit";
 import { addLine, applyDiscountCode, getCart, setLineQuantity } from "@/lib/shopify/cart";
 import type { ShippingSelection } from "@/lib/shipping-choices";
-import { saveDelivery, selectShipping, type DeliveryDraft } from "@/lib/shopify/checkout";
+import { estimateTax, saveDelivery, selectShipping, type DeliveryDraft, type TaxAddressDraft } from "@/lib/shopify/checkout";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -10,7 +10,6 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!(await consumeLimit(clientKey(request, "cart-post"), 40, 60_000))) return tooManyRequests();
   const body = await readJson<{
     action?: string;
     merchandiseId?: string;
@@ -22,8 +21,18 @@ export async function POST(request: Request) {
     groupId?: string;
     handle?: string;
     selected?: ShippingSelection[];
+    address?: TaxAddressDraft;
   }>(request, 16_000);
   if (!body) return NextResponse.json({ error: "Invalid cart payload" }, { status: 400 });
+  // Tax estimates follow the address as it is typed, so they get their own budget.
+  if (body.action === "tax") {
+    if (!(await consumeLimit(clientKey(request, "cart-tax"), 60, 60_000))) return tooManyRequests();
+    if (!body.address || typeof body.address !== "object") {
+      return NextResponse.json({ ok: false, error: "address" }, { status: 400 });
+    }
+    return NextResponse.json(await estimateTax(body.address));
+  }
+  if (!(await consumeLimit(clientKey(request, "cart-post"), 40, 60_000))) return tooManyRequests();
   const selected = (Array.isArray(body.selected) ? body.selected : [])
     .filter((item) => item?.groupId && item?.handle)
     .map((item) => ({ groupId: item.groupId, handle: item.handle }));

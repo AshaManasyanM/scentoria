@@ -1,14 +1,15 @@
 import { cookies } from "next/headers";
-import { costWithCalculatedTax, type CartCostQuote } from "@/lib/checkout-quote";
+import { costWithCalculatedTax, type CartCostQuote, type QuoteMoney } from "@/lib/checkout-quote";
 import { isCountryCode } from "@/lib/countries";
 import { customerShippingChoices, type ShippingChoice, type ShippingSelection } from "@/lib/shipping-choices";
 import { isUsState } from "@/lib/us-states";
-import { calculateSalesTax } from "./tax";
+import { calculateSalesTax, type TaxAddress } from "./tax";
 import { shopifyCheckoutUrl } from "./config";
 import { storefrontFetch, storefrontFetchDeferred } from "./fetch";
 
 const CART_COOKIE = "scentoria_cart_id";
 const QTY_COOKIE = "scentoria_cart_qty";
+const PROMO_COOKIE = "scentoria_promo_code";
 
 export type DeliveryDraft = {
   email: string;
@@ -23,6 +24,17 @@ export type DeliveryDraft = {
 };
 
 export type ShippingOption = ShippingChoice;
+
+/** The parts of a shipping address that decide sales tax. */
+export type TaxAddressDraft = {
+  firstName?: string;
+  lastName?: string;
+  address1: string;
+  city: string;
+  zip: string;
+  countryCode: string;
+  provinceCode?: string;
+};
 
 type DeliveryOptionNode = {
   handle: string;
@@ -313,6 +325,7 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
       selection: [] as ShippingSelection[],
       selectionMissing: false,
       cost: null,
+      tax: null,
     };
   }
 
@@ -346,6 +359,8 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
       selection: picks,
       selectionMissing: true,
       cost: null,
+      // No rate is chosen yet, so keep the address-only estimate until the shopper picks one.
+      tax: await savedAddressTax(),
     };
   }
 
@@ -358,6 +373,7 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
     selection: picks,
     selectionMissing: false,
     cost: applied.cost,
+    tax: applied.tax,
   };
 }
 
@@ -371,6 +387,7 @@ export async function selectShipping(selected: ShippingSelection[]) {
     checkoutUrl: shopifyCheckoutUrl(applied.checkoutUrl) || applied.checkoutUrl,
     confirmed: applied.confirmed,
     cost: applied.cost,
+    tax: applied.tax,
   };
 }
 
@@ -473,41 +490,91 @@ async function applyDeliveryOptions(picks: ShippingSelection[]) {
       currencyCode: selected.estimatedCost.currencyCode,
     });
   }
+  const quoted = await costWithSalesTax(cartCost(payload.cart.cost), confirmed);
   return {
     ok: true as const,
     checkoutUrl: shopifyCheckoutUrl(payload.cart.checkoutUrl) || payload.cart.checkoutUrl,
     confirmed,
-    cost: await costWithSalesTax(cartCost(payload.cart.cost), confirmed),
+    cost: quoted.cost,
+    tax: quoted.tax,
   };
 }
 
-async function costWithSalesTax(cost: CartCostQuote | null, confirmed: ConfirmedRate[]) {
-  if (!cost || !confirmed.length) return cost;
+/** Tax for the saved address, the chosen shipping rates, and the cart's discount. `tax` is null when Shopify can't say. */
+async function costWithSalesTax(
+  cost: CartCostQuote | null,
+  confirmed: ConfirmedRate[],
+): Promise<{ cost: CartCostQuote | null; tax: QuoteMoney | null }> {
+  if (!confirmed.length) return { cost, tax: null };
   const currency = confirmed[0]?.currencyCode;
-  if (!currency || confirmed.some((item) => item.currencyCode !== currency)) return cost;
+  if (!currency || confirmed.some((item) => item.currencyCode !== currency)) return { cost, tax: null };
   const shippingCents = confirmed.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
-  if (!Number.isFinite(shippingCents)) return cost;
+  if (!Number.isFinite(shippingCents)) return { cost, tax: null };
   const context = await taxContext();
-  if (!context) return cost;
+  if (!context) return { cost, tax: null };
   const tax = await calculateSalesTax({
     lines: context.lines,
     address: context.address,
+    discountCodes: context.discountCodes,
     shipping: {
       title: confirmed.map((item) => item.title).filter(Boolean).join(", ") || "Shipping",
       amount: (shippingCents / 100).toFixed(2),
       currencyCode: currency,
     },
   });
-  if (!tax) return cost;
-  return costWithCalculatedTax(cost, tax, (shippingCents / 100).toFixed(2)) ?? cost;
+  if (!tax) return { cost, tax: null };
+  return { cost: (cost && costWithCalculatedTax(cost, tax, (shippingCents / 100).toFixed(2))) ?? cost, tax };
 }
 
-async function taxContext() {
+/**
+ * Estimates tax for an address the customer is still typing, before it is saved to the cart
+ * and before a shipping rate is chosen. Shopify Checkout still sets the amount charged.
+ */
+export async function estimateTax(input: TaxAddressDraft) {
+  const countryCode = String(input.countryCode ?? "").trim().toUpperCase();
+  const provinceCode = String(input.provinceCode ?? "").trim().toUpperCase();
+  const address1 = String(input.address1 ?? "").trim();
+  const city = String(input.city ?? "").trim();
+  const zip = String(input.zip ?? "").trim();
+  if (!isCountryCode(countryCode) || !address1 || !city || !zip) return { ok: false as const, error: "address" as const };
+  if (countryCode === "US" && !isUsState(provinceCode)) return { ok: false as const, error: "address" as const };
+  const context = await taxContext({
+    firstName: String(input.firstName ?? "").trim(),
+    lastName: String(input.lastName ?? "").trim(),
+    address1,
+    city,
+    zip,
+    countryCode,
+    provinceCode: provinceCode || null,
+  });
+  if (!context) return { ok: false as const, error: "unavailable" as const };
+  const tax = await calculateSalesTax({ lines: context.lines, address: context.address, discountCodes: context.discountCodes });
+  if (!tax) return { ok: false as const, error: "unavailable" as const };
+  return { ok: true as const, tax };
+}
+
+/** Tax for the address saved on the cart, before a shipping rate is chosen. */
+async function savedAddressTax() {
+  const context = await taxContext();
+  if (!context) return null;
+  return calculateSalesTax({ lines: context.lines, address: context.address, discountCodes: context.discountCodes });
+}
+
+/** Codes Shopify accepted on the cart, or the code the shopper entered (Checkout receives it via `?discount=`). */
+async function cartDiscountCodes(codes: { code: string; applicable: boolean }[] | undefined) {
+  const applicable = (codes ?? []).filter((item) => item.applicable).map((item) => item.code);
+  if (applicable.length) return applicable;
+  const promo = ((await cookies()).get(PROMO_COOKIE)?.value || "").trim();
+  return promo ? [promo] : [];
+}
+
+async function taxContext(override?: TaxAddress) {
   const id = await cartId();
   if (!id) return null;
   const data = await storefrontFetch<{
     cart: {
       lines: { nodes: { quantity: number; merchandise: { id?: string } }[] };
+      discountCodes?: { code: string; applicable: boolean }[];
       delivery?: {
         addresses: {
           selected?: boolean;
@@ -528,6 +595,7 @@ async function taxContext() {
     `query CartTax($id: ID!) {
       cart(id: $id) {
         lines(first: 50) { nodes { quantity merchandise { ... on ProductVariant { id } } } }
+        discountCodes { code applicable }
         delivery {
           addresses {
             selected
@@ -544,15 +612,19 @@ async function taxContext() {
     { fresh: true },
   );
   const cart = data?.cart;
-  const selected = cart?.delivery?.addresses?.find((item) => item.selected) ?? cart?.delivery?.addresses?.[0];
-  const address = selected?.address;
-  if (!cart || !address?.address1 || !address.city || !address.countryCode) return null;
+  if (!cart) return null;
   const lines = cart.lines.nodes
     .filter((line) => line.merchandise.id && line.quantity > 0)
     .map((line) => ({ variantId: line.merchandise.id as string, quantity: line.quantity }));
   if (!lines.length) return null;
+  const discountCodes = await cartDiscountCodes(cart.discountCodes);
+  if (override) return { lines, discountCodes, address: override };
+  const selected = cart.delivery?.addresses?.find((item) => item.selected) ?? cart.delivery?.addresses?.[0];
+  const address = selected?.address;
+  if (!address?.address1 || !address.city || !address.countryCode) return null;
   return {
     lines,
+    discountCodes,
     address: {
       firstName: address.firstName ?? "",
       lastName: address.lastName ?? "",
