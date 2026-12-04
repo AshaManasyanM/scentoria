@@ -141,7 +141,7 @@ export const es: EnDictionary = {
   nextPayment: "Siguiente: pago",
   tax: "Impuestos",
   taxAtCheckout: "Se calcula en el checkout",
-  taxAfterAddress: "Introduce la dirección de envío"",
+  taxAfterAddress: "Introduce la dirección de envío",
   taxCalculating: "Calculando…",
   estimatedTaxNote: "Incluye impuestos estimados. El checkout de Shopify confirma el importe final.",
   totalTaxNote: "Este total no incluye impuestos. Los impuestos se calculan en el checkout.",
