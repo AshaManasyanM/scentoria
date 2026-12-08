@@ -22,7 +22,7 @@ function normalizeBottleSize(value: string) {
 
 function colorsForSize(colors: BottleColor[], variantTitle: string) {
   const title = normalizeBottleSize(variantTitle);
-  if (!title) return [];
+  if (!title || /^100(?:\.0+)?ml$/.test(title)) return [];
   return colors.filter((color) => {
     if (!color.sizes.length || !color.image) return false;
     return color.sizes.some((size) => normalizeBottleSize(size) === title);
