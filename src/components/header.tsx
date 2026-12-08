@@ -519,7 +519,7 @@ export function Header({ locale, hiddenNav = [] }: { locale: Locale; hiddenNav?:
               <p className="font-serif text-base text-[#083534]">{t.followUsShort}</p>
               <div className="flex items-center gap-5">
                 <a
-                  href="https://instagram.com"
+                  href="https://www.instagram.com/scentoria_prive?dmpr=ZmNodmF6eXBuYzZ3"
                   target="_blank"
                   rel="noreferrer"
                   aria-label="Instagram"

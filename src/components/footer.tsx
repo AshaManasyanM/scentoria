@@ -100,7 +100,7 @@ export async function Footer({ locale, hiddenNav = [] }: { locale: Locale; hidde
           <p className="mt-1">{t.hoursValue}</p>
           <p className="mt-4 text-[#f7f2ea]/80">{t.followUsShort}</p>
           <a
-            href="https://instagram.com"
+            href="https://www.instagram.com/scentoria_prive?dmpr=ZmNodmF6eXBuYzZ3"
             target="_blank"
             rel="noreferrer"
             aria-label="Instagram"
