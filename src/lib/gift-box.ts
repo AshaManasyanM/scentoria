@@ -14,5 +14,14 @@ export function giftBoxSizeGroups(lines: { size: string; variantTitle?: string; 
   return [...bottlesBySize]
     .filter(([, bottles]) => bottles >= 2)
     .sort(([firstSize], [secondSize]) => firstSize - secondSize)
-    .map(([sizeMl, bottles]) => ({ sizeMl, boxes: Math.floor(bottles / 2) }));
+    .flatMap(([sizeMl, bottles]) => {
+      // Replace a triple and its leftover single with two pairs.
+      const remainder = bottles % 3;
+      const pairs = remainder === 1 ? 2 : remainder === 2 ? 1 : 0;
+      const triples = (bottles - pairs * 2) / 3;
+      const groups = [];
+      if (pairs > 0) groups.push({ sizeMl, boxes: pairs, bottlesPerBox: 2 });
+      if (triples > 0) groups.push({ sizeMl, boxes: triples, bottlesPerBox: 3 });
+      return groups;
+    });
 }

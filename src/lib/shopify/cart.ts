@@ -245,8 +245,8 @@ async function syncGiftBox(cartId: string, cart: ShopifyCart, desired: Record<st
     const quantity = groups.reduce((total, group) => total + group.boxes, 0);
     const packing = {
       key: GIFT_PACKING_KEY,
-      value: groups.map(({ sizeMl, boxes }) =>
-        `${sizeMl} ml: ${boxes} ${boxes === 1 ? "box" : "boxes"}, 2 bottles per box.`,
+      value: groups.map(({ sizeMl, boxes, bottlesPerBox }) =>
+        `${sizeMl} ml: ${boxes} ${boxes === 1 ? "box" : "boxes"}, ${bottlesPerBox} bottles per box.`,
       ).join(" "),
     };
     const gift = quantity > 0 ? gifts.find((line) => Number(line.merchandise.price.amount) === 0) : undefined;
