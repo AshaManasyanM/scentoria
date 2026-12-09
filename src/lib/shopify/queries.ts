@@ -160,10 +160,45 @@ export const SHOP_POLICIES_QUERY = `
   }
 `;
 
+const CART_COST_FIELDS = `
+  discountCodes { code applicable }
+  cost {
+    subtotalAmount { amount currencyCode }
+    totalAmount { amount currencyCode }
+  }
+  discountAllocations {
+    discountedAmount { amount currencyCode }
+  }
+`;
+
+const CART_FIELDS = `
+  id
+  checkoutUrl
+  attributes { key value }
+  ${CART_COST_FIELDS}
+  lines(first: 250) {
+    nodes {
+      id
+      quantity
+      attributes { key value }
+      merchandise {
+        ... on ProductVariant {
+          id
+          title
+          selectedOptions { name value }
+          price { amount currencyCode }
+          compareAtPrice { amount currencyCode }
+          product { title handle vendor featuredImage { url } }
+        }
+      }
+    }
+  }
+`;
+
 export const CART_CREATE = `
   mutation CartCreate($lines: [CartLineInput!]) {
     cartCreate(input: { lines: $lines }) {
-      cart { id checkoutUrl }
+      cart { ${CART_FIELDS} }
       userErrors { message }
     }
   }
@@ -172,7 +207,7 @@ export const CART_CREATE = `
 export const CART_LINES_ADD = `
   mutation CartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
     cartLinesAdd(cartId: $cartId, lines: $lines) {
-      cart { id checkoutUrl }
+      cart { ${CART_FIELDS} }
       userErrors { message }
     }
   }
@@ -216,41 +251,10 @@ export const CART_DISCOUNT_CODES_UPDATE = `
   }
 `;
 
-const CART_COST_FIELDS = `
-  discountCodes { code applicable }
-  cost {
-    subtotalAmount { amount currencyCode }
-    totalAmount { amount currencyCode }
-  }
-  discountAllocations {
-    discountedAmount { amount currencyCode }
-  }
-`;
-
 export const CART_QUERY = `
   query Cart($id: ID!) {
     cart(id: $id) {
-      id
-      checkoutUrl
-      attributes { key value }
-      ${CART_COST_FIELDS}
-      lines(first: 250) {
-        nodes {
-          id
-          quantity
-          attributes { key value }
-          merchandise {
-            ... on ProductVariant {
-              id
-              title
-              selectedOptions { name value }
-              price { amount currencyCode }
-              compareAtPrice { amount currencyCode }
-              product { title handle vendor featuredImage { url } }
-            }
-          }
-        }
-      }
+      ${CART_FIELDS}
     }
   }
 `;

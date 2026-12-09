@@ -74,6 +74,7 @@ export type CartLine = {
   variantTitle: string;
   bottleColor?: string;
   isGiftBox?: boolean;
+  sizeOption?: string;
   image?: string;
   quantity: number;
   price: Money;
@@ -84,6 +85,7 @@ export type Cart = {
   id: string | null;
   checkoutUrl: string | null;
   lines: CartLine[];
+  giftBoxPreview?: CartLine;
   subtotal?: Money | null;
   total?: Money | null;
   discountAmount?: Money | null;

@@ -394,6 +394,7 @@ export function Header({ locale, hiddenNav = [] }: { locale: Locale; hiddenNav?:
             <AccountMenu locale={locale} />
             <Link
               href={path(locale, "/cart")}
+              data-cart-flight-target
               aria-label={t.cart}
               className="relative inline-flex h-10 w-10 items-center justify-center transition-colors hover:text-[#c5a059]"
             >
@@ -402,7 +403,7 @@ export function Header({ locale, hiddenNav = [] }: { locale: Locale; hiddenNav?:
                 <path strokeLinecap="round" d="M9 8V6.8A3 3 0 0 1 12 3.8 3 3 0 0 1 15 6.8V8" />
               </svg>
               {count > 0 ? (
-                <span className="absolute right-0.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c5a059] px-1 text-[10px] font-medium leading-none text-[#083534]">
+                <span key={count} className="motion-safe:animate-[cart-badge-in_260ms_ease-out] absolute right-0.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c5a059] px-1 text-[10px] font-medium leading-none text-[#083534]">
                   {count}
                 </span>
               ) : null}

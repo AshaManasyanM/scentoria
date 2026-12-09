@@ -1,4 +1,4 @@
-import { qualifiesForGiftBox } from "@/lib/gift-box";
+import { giftBoxSizeGroups } from "@/lib/gift-box";
 import { browserCookieOptions } from "@/lib/security";
 import { cookies } from "next/headers";
 import type { Cart, CartLine, Money } from "../types";
@@ -162,8 +162,8 @@ async function localCart(): Promise<Cart> {
   return withLocalPromo({ id: "local", checkoutUrl: null, lines }, promo);
 }
 
-type CartMutationResult = {
-  cart: { id: string; checkoutUrl?: string | null } | null;
+type CartMutationResult<T = { id: string; checkoutUrl?: string | null }> = {
+  cart: T | null;
   userErrors: { message: string }[];
 };
 
@@ -199,28 +199,33 @@ async function loadShopifyCart(id: string) {
   return data?.cart ?? null;
 }
 
-const GIFT_PACKING_ATTRIBUTE = {
-  key: "Packing instructions",
-  value: "Pack all perfume decants together in this one complimentary gift box.",
-};
+const GIFT_PACKING_KEY = "Packing instructions";
 
-async function giftBoxVariant() {
+async function giftBoxVariant(fresh = true) {
   const data = await storefrontFetch<{
-    product: { variants: { nodes: { id: string; availableForSale: boolean; price: Money }[] } } | null;
+    product: {
+      title: string;
+      featuredImage: { url: string } | null;
+      variants: { nodes: { id: string; title: string; availableForSale: boolean; price: Money }[] };
+    } | null;
   }>(
     `query GiftBox($handle: String!) {
       product(handle: $handle) {
+        title
+        featuredImage { url }
         variants(first: 30) {
-          nodes { id availableForSale price { amount currencyCode } }
+          nodes { id title availableForSale price { amount currencyCode } }
         }
       }
     }`,
     { handle: giftBoxHandle },
-    { fresh: true },
+    { fresh },
   );
-  return data?.product?.variants.nodes.find((variant) =>
-    variant.availableForSale && Number(variant.price.amount) === 0,
+  const product = data?.product;
+  const variant = product?.variants.nodes.find((item) =>
+    item.availableForSale && Number(item.price.amount) === 0,
   );
+  return variant && product ? { ...variant, product } : undefined;
 }
 
 async function syncGiftBox(cartId: string, cart: ShopifyCart, desired: Record<string, number>) {
@@ -230,14 +235,21 @@ async function syncGiftBox(cartId: string, cart: ShopifyCart, desired: Record<st
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const gifts = cart.lines.nodes.filter((line) => line.merchandise.product.handle === giftBoxHandle);
     for (const gift of gifts) delete desired[gift.merchandise.id];
-    const eligible = qualifiesForGiftBox(
+    const groups = giftBoxSizeGroups(
       cart.lines.nodes.filter((line) => line.merchandise.product.handle !== giftBoxHandle).map((line) => ({
-        size: line.merchandise.selectedOptions.find(({ name }) => name.toLowerCase() === "size")?.value
-          ?? line.merchandise.title,
+        size: line.merchandise.selectedOptions.find(({ name }) => name.trim().toLowerCase() === "size")?.value ?? "",
+        variantTitle: line.merchandise.title,
         quantity: line.quantity,
       })),
     );
-    const gift = eligible ? gifts.find((line) => Number(line.merchandise.price.amount) === 0) : undefined;
+    const quantity = groups.reduce((total, group) => total + group.boxes, 0);
+    const packing = {
+      key: GIFT_PACKING_KEY,
+      value: groups.map(({ sizeMl, boxes }) =>
+        `${sizeMl} ml: ${boxes} ${boxes === 1 ? "box" : "boxes"}, 2 bottles per box.`,
+      ).join(" "),
+    };
+    const gift = quantity > 0 ? gifts.find((line) => Number(line.merchandise.price.amount) === 0) : undefined;
     removedPaidGift ||= gifts.some((line) => Number(line.merchandise.price.amount) !== 0);
     const removeIds = gifts.filter((line) => line !== gift).map((line) => line.id);
 
@@ -247,22 +259,22 @@ async function syncGiftBox(cartId: string, cart: ShopifyCart, desired: Record<st
       );
       if (!result?.cartLinesRemove.cart || result.cartLinesRemove.userErrors.length) break;
     } else if (gift) {
-      if (gift.quantity === 1 && gift.attributes?.some(({ key, value }) =>
-        key === GIFT_PACKING_ATTRIBUTE.key && value === GIFT_PACKING_ATTRIBUTE.value,
+      if (gift.quantity === quantity && gift.attributes?.some(({ key, value }) =>
+        key === packing.key && value === packing.value,
       )) return cart;
 
       const result = await storefrontFetch<{ cartLinesUpdate: CartMutationResult }>(
         CART_LINES_UPDATE,
-        { cartId, lines: [{ id: gift.id, quantity: 1, attributes: [GIFT_PACKING_ATTRIBUTE] }] },
+        { cartId, lines: [{ id: gift.id, quantity, attributes: [packing] }] },
         { fresh: true },
       );
       if (!result?.cartLinesUpdate.cart || result.cartLinesUpdate.userErrors.length) break;
-    } else if (eligible && !removedPaidGift) {
+    } else if (quantity > 0 && !removedPaidGift) {
       const variant = await giftBoxVariant();
       if (!variant) return cart;
       const result = await storefrontFetch<{ cartLinesAdd: CartMutationResult }>(
         CART_LINES_ADD,
-        { cartId, lines: [{ merchandiseId: variant.id, quantity: 1, attributes: [GIFT_PACKING_ATTRIBUTE] }] },
+        { cartId, lines: [{ merchandiseId: variant.id, quantity, attributes: [packing] }] },
         { fresh: true },
       );
       if (!result?.cartLinesAdd.cart || result.cartLinesAdd.userErrors.length) break;
@@ -279,14 +291,14 @@ async function syncGiftBox(cartId: string, cart: ShopifyCart, desired: Record<st
   return cart;
 }
 
-export async function getCart(cartIdOverride?: string): Promise<Cart> {
+export async function getCart(cartIdOverride?: string, initialCart?: ShopifyCart): Promise<Cart> {
   if (!hasStorefrontToken()) return localCart();
 
   const jar = await cookies();
   const id = cartIdOverride || jar.get(CART_COOKIE)?.value;
   if (!id) return { id: null, checkoutUrl: null, lines: [] };
 
-  let cart = await loadShopifyCart(id);
+  let cart = initialCart ?? await loadShopifyCart(id);
   if (!cart) {
     // Drop stale cart ids so the next add can create a fresh cart.
     if (!cartIdOverride && jar.get(CART_COOKIE)?.value === id) {
@@ -343,6 +355,7 @@ export async function getCart(cartIdOverride?: string): Promise<Cart> {
         title: line.merchandise.product.title,
         brand: brandFromVendor(line.merchandise.product.vendor),
         variantTitle: line.merchandise.title,
+        sizeOption: line.merchandise.selectedOptions.find(({ name }) => name.trim().toLowerCase() === "size")?.value,
         bottleColor: attributeColor(line.attributes),
         isGiftBox: line.merchandise.product.handle === giftBoxHandle,
         image: line.merchandise.product.featuredImage?.url,
@@ -352,6 +365,23 @@ export async function getCart(cartIdOverride?: string): Promise<Cart> {
       }];
     }),
   };
+  if (mapped.lines.length && !mapped.lines.some((line) => line.isGiftBox)) {
+    const gift = await giftBoxVariant(false);
+    if (gift) {
+      mapped.giftBoxPreview = {
+        id: "gift-box-preview",
+        merchandiseId: gift.id,
+        title: gift.product.title,
+        handle: giftBoxHandle,
+        brand: "",
+        variantTitle: gift.title,
+        image: gift.product.featuredImage?.url,
+        price: gift.price,
+        quantity: 0,
+        isGiftBox: true,
+      };
+    }
+  }
   const promo = await readPromoCode();
   if (mapped.discountAmount || mapped.discountCodes?.some((item) => item.applicable)) return mapped;
   return withLocalPromo(mapped, promo || mapped.discountCodes?.[0]?.code || "");
@@ -379,35 +409,33 @@ export async function addLine(merchandiseId: string, quantity: number, bottleCol
   const lines = [{ merchandiseId, quantity, ...(attributes.length ? { attributes } : {}) }];
 
   async function createCart() {
-    const created = await storefrontFetch<{ cartCreate: CartMutationResult }>(CART_CREATE, { lines }, { fresh: true });
+    const created = await storefrontFetch<{ cartCreate: CartMutationResult<ShopifyCart> }>(
+      CART_CREATE, { lines }, { fresh: true },
+    );
     const payload = created?.cartCreate;
-    const id = payload?.cart?.id;
-    if (!id || payload?.userErrors?.length) return null;
-    jar.set(CART_COOKIE, id, browserCookieOptions(true));
-    return id;
+    if (!payload?.cart || payload.userErrors.length) return null;
+    jar.set(CART_COOKIE, payload.cart.id, browserCookieOptions(true));
+    return payload.cart;
   }
 
-  let cartId = jar.get(CART_COOKIE)?.value;
-  if (!cartId) {
-    cartId = (await createCart()) || undefined;
-    // Pass id explicitly — cookies().get may not see a cookie set earlier in this request.
-    return cartId ? getCart(cartId) : { id: null, checkoutUrl: null, lines: [] };
+  const cartId = jar.get(CART_COOKIE)?.value;
+  if (cartId) {
+    const added = await storefrontFetch<{ cartLinesAdd: CartMutationResult<ShopifyCart> }>(
+      CART_LINES_ADD,
+      { cartId, lines },
+      { fresh: true },
+    );
+    const payload = added?.cartLinesAdd;
+    if (payload?.cart && !payload.userErrors.length) {
+      return getCart(payload.cart.id, payload.cart);
+    }
+
+    // Stale or invalid cart id — recreate.
+    jar.delete(CART_COOKIE);
   }
 
-  const added = await storefrontFetch<{ cartLinesAdd: CartMutationResult }>(
-    CART_LINES_ADD,
-    { cartId, lines },
-    { fresh: true },
-  );
-  const payload = added?.cartLinesAdd;
-  if (payload?.cart?.id && !payload.userErrors?.length) {
-    return getCart(payload.cart.id);
-  }
-
-  // Stale or invalid cart id — recreate.
-  jar.delete(CART_COOKIE);
-  cartId = (await createCart()) || undefined;
-  return cartId ? getCart(cartId) : { id: null, checkoutUrl: null, lines: [] };
+  const created = await createCart();
+  return created ? getCart(created.id, created) : { id: null, checkoutUrl: null, lines: [] };
 }
 
 export async function setLineQuantity(lineId: string, quantity: number): Promise<Cart> {

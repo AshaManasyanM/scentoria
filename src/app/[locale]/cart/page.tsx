@@ -73,7 +73,7 @@ export default function CartPage() {
   const params = useParams<{ locale: string }>();
   const locale = isLocale(params.locale) ? params.locale : "en";
   const t = getDict(locale);
-  const { cart, updateQty, applyPromo } = useCart();
+  const { cart, count, displayLines, updateQty, applyPromo } = useCart();
   const [authReady, setAuthReady] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [shopifyLinked, setShopifyLinked] = useState(false);
@@ -93,7 +93,6 @@ export default function CartPage() {
   const shippingCost = selectedShippingTotal(shippingOptions, shippingSelection);
   const cartKey = cart.lines.map((line) => `${line.merchandiseId}:${line.quantity}`).join("|");
   const currency = cart.lines[0]?.price.currencyCode ?? cart.subtotal?.currencyCode ?? "AMD";
-  const count = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
   const money = (amount: number): Money => ({ amount: String(amount), currencyCode: currency });
 
   let products = 0;
@@ -174,7 +173,7 @@ export default function CartPage() {
     );
   }
 
-  if (cart.lines.length === 0) {
+  if (displayLines.length === 0) {
     return (
       <section className="bg-white px-4 py-10 md:px-8 md:py-14">
         <div className="mx-auto max-w-[min(100%,67.5rem)]">
@@ -278,9 +277,9 @@ export default function CartPage() {
         <div className={`mt-6 rounded-[28px] bg-[#083534] px-4 py-5 text-white md:px-8 md:py-8 ${step === 0 ? "" : "hidden"}`}>
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center">
             <div className="min-w-0 flex-1 space-y-6">
-              {cart.lines.map((line) => (
+              {displayLines.map((line) => (
                 <OrderLine
-                  key={line.id}
+                  key={line.isGiftBox ? "gift-box" : line.id}
                   line={line}
                   locale={locale}
                   removeLabel={t.remove}
@@ -1215,21 +1214,29 @@ function OrderLine({
   line: CartLine;
   locale: Locale;
   removeLabel: string;
-  onQty: (lineId: string, quantity: number) => void;
+  onQty: (lineId: string, change: -1 | 1 | "remove") => void;
   promoFactor?: number;
 }) {
   const labels = getDict(locale);
   if (line.isGiftBox) {
+    const amount = Number(line.price.amount) * line.quantity;
+
     return (
-      <div className="flex items-center gap-3 sm:gap-6">
-        <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-2xl bg-white p-2">
+      <div className="flex items-start gap-3 sm:items-center sm:gap-6">
+        <div className="flex h-16 w-16 shrink-0 sm:h-[88px] sm:w-[88px] items-center justify-center rounded-2xl bg-white p-2">
           {line.image ? (
             <Image src={line.image} alt="" width={72} height={72} className="h-full w-full object-contain" />
           ) : null}
         </div>
-        <p className="text-lg font-medium leading-6">
-          {labels.giftBox} × {line.quantity} — {Number(line.price.amount) === 0 ? labels.giftBoxFree : formatMoney(line.price, locale)}
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-medium leading-6">{labels.giftBox}</p>
+          <p className="mt-1 text-sm text-white/60">× {line.quantity}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end justify-end self-stretch sm:ml-2">
+          <p className="whitespace-nowrap text-lg font-medium">
+            {amount === 0 ? labels.giftBoxFree : formatMoney({ ...line.price, amount: String(amount) }, locale)}
+          </p>
+        </div>
       </div>
     );
   }
@@ -1250,27 +1257,31 @@ function OrderLine({
       ? { ...line.compareAtPrice, amount: String(Number(line.compareAtPrice.amount) * line.quantity) }
       : null;
 
+  const quantityButtonClass = "flex h-11 w-11 shrink-0 touch-manipulation cursor-pointer select-none items-center justify-center rounded-full text-lg leading-none text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white";
+
   return (
-    <div className="flex items-start gap-3 sm:items-center sm:gap-6">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 sm:flex sm:items-center sm:gap-6">
       <Link
         href={path(locale, `/products/${line.handle}`)}
-        className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-2xl bg-white p-2"
+        className="row-span-2 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-2 sm:h-[88px] sm:w-[88px]"
       >
         {line.image ? (
           <Image src={line.image} alt="" width={72} height={72} className="h-full w-full object-contain" />
         ) : null}
       </Link>
-      <div className="min-w-0 flex-1">
-        <Link href={path(locale, `/products/${line.handle}`)} className="block text-lg font-medium leading-6">
-          {line.title}
-        </Link>
-        {meta ? <p className="mt-1 text-sm text-white/60">{meta}</p> : null}
-        <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-black/20 px-1.5 py-1 text-base">
+      <div className="contents sm:block sm:min-w-0 sm:flex-1">
+        <div className="col-start-2 row-start-1 min-w-0">
+          <Link href={path(locale, `/products/${line.handle}`)} className="block text-lg font-medium leading-6">
+            {line.title}
+          </Link>
+          {meta ? <p className="mt-1 text-sm text-white/60">{meta}</p> : null}
+        </div>
+        <div className="col-span-2 col-start-2 row-start-2 inline-flex items-center justify-self-start gap-1 rounded-full bg-black/20 px-1.5 py-1 text-base sm:mt-3">
           <button
             type="button"
-            onClick={() => onQty(line.id, Math.max(1, line.quantity - 1))}
-            disabled={line.quantity <= 1}
-            className="flex h-8 w-8 items-center justify-center text-lg leading-none text-white disabled:opacity-40"
+            onClick={() => onQty(line.id, -1)}
+            disabled={line.quantity === 0}
+            className={quantityButtonClass}
             aria-label="Decrease quantity"
           >
             −
@@ -1278,18 +1289,19 @@ function OrderLine({
           <span className="min-w-6 text-center text-base font-medium tabular-nums">{line.quantity}</span>
           <button
             type="button"
-            onClick={() => onQty(line.id, line.quantity + 1)}
-            className="flex h-8 w-8 items-center justify-center text-lg leading-none"
+            onClick={() => onQty(line.id, 1)}
+            disabled={line.quantity === 0}
+            className={quantityButtonClass}
             aria-label="Increase quantity"
           >
             +
           </button>
         </div>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-3 self-stretch sm:ml-2 sm:justify-between">
+      <div className="col-start-3 row-start-1 flex shrink-0 flex-col items-end gap-1 self-stretch sm:ml-2 sm:justify-between sm:gap-3">
         <button
           type="button"
-          onClick={() => onQty(line.id, 0)}
+          onClick={() => onQty(line.id, "remove")}
           className="flex h-10 w-10 items-center justify-center text-white/80 transition hover:text-white"
           aria-label={removeLabel}
         >

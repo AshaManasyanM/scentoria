@@ -28,6 +28,7 @@ export function ProductGallery() {
           ) : null}
           {current?.url ? (
             <Image
+              data-cart-flight-image
               src={current.url}
               alt={current.alt || product.title}
               fill

@@ -1,17 +1,18 @@
 // Scentoria sells its decants in these three sizes.
 const DECANT_SIZE = /(?:^|[^\d.])(5|10|15)(?:\.0+)?\s*ml\b/i;
 
-export function qualifiesForGiftBox(lines: { size: string; quantity: number }[]) {
-  let bottles = 0;
-  let decantSize: string | undefined;
+export function giftBoxSizeGroups(lines: { size: string; variantTitle?: string; quantity: number }[]) {
+  const bottlesBySize = new Map<number, number>();
 
   for (const line of lines) {
-    const size = DECANT_SIZE.exec(line.size)?.[1];
+    const size = DECANT_SIZE.exec(line.size)?.[1] ?? DECANT_SIZE.exec(line.variantTitle ?? "")?.[1];
     if (!size || line.quantity <= 0) continue;
-    if (decantSize && size !== decantSize) return false;
-    decantSize = size;
-    bottles += line.quantity;
+    const sizeMl = Number(size);
+    bottlesBySize.set(sizeMl, (bottlesBySize.get(sizeMl) ?? 0) + line.quantity);
   }
 
-  return bottles === 2 || bottles === 3;
+  return [...bottlesBySize]
+    .filter(([, bottles]) => bottles >= 2)
+    .sort(([firstSize], [secondSize]) => firstSize - secondSize)
+    .map(([sizeMl, bottles]) => ({ sizeMl, boxes: Math.floor(bottles / 2) }));
 }

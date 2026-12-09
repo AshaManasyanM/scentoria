@@ -475,3 +475,10 @@ button:disabled {
 .brand-filter-scroll::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+
+@keyframes cart-badge-in {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { showCartNotice } from "@/lib/cart-notice";
+import { flyProductImageToCart, showCartNotice } from "@/lib/cart-notice";
 import { useCart } from "./cart-provider";
 import { ProductPrice, useProductSelection } from "./product-selection";
 import { sizeWithOz } from "@/lib/format";
@@ -178,16 +178,24 @@ export function AddToCart({
           <button
             type="button"
             disabled={!selected.available || busy !== null}
-            onClick={async () => {
+            onClick={async (event) => {
               if (!selected.available || busy) return;
               if (!ensureColorChoice()) return;
+              const flight = flyProductImageToCart(event.currentTarget);
               setBusy("cart");
-              const added = await addItem(selected.id, 1, resolveBottleColor());
-              setBusy(null);
-              if (added) showCartNotice(t.addedToCart);
-              else showCartNotice(t.cartAddFailed);
+              try {
+                const added = await addItem(selected.id, 1, resolveBottleColor());
+                if (!added) flight?.cancel();
+                showCartNotice(added ? t.addedToCart : t.cartAddFailed);
+              } catch {
+                flight?.cancel();
+                showCartNotice(t.cartAddFailed);
+              } finally {
+                setBusy(null);
+              }
             }}
-            className="btn-green w-full disabled:opacity-60"
+            aria-busy={busy === "cart"}
+            className="btn-green w-full transition-[background-color,opacity,scale] active:scale-[0.98] disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             {selected.available ? t.addToCart : t.outOfStock}
           </button>

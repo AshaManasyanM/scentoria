@@ -144,4 +144,4 @@ If older Unisex products still have leftover `Men` / `Women` tags from the previ
 
 Publish a physical **Gift Box** product to the storefront sales channel and the markets in which the gift is offered. Upload the box photo as the product's featured image and make a variant available at zero price in each market. Use the handle `gift-box`, or set `SHOPIFY_GIFT_BOX_HANDLE` to the existing product's handle.
 
-The storefront adds one Shopify line item when the cart contains exactly two or three decant bottles of the same size (5, 10, or 15 ml). Fragrances can vary. The line item carries a packing instruction to place all decants together in that box. The product is hidden from the Scentoria perfume catalog and search.
+The storefront counts 5, 10, and 15 ml decants separately and adds one box for every pair of the same size. An odd bottle in any size group remains unboxed. Fragrances and bottle colors can vary. Shopify receives one Gift Box line with the total box quantity and packing instructions that list the decant count and size for each box. The product is hidden from the Scentoria perfume catalog and search.
