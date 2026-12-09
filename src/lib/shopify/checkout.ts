@@ -1,3 +1,4 @@
+import { getCart } from "./cart";
 import { cookies } from "next/headers";
 import { costWithCalculatedTax, type CartCostQuote, type QuoteMoney } from "@/lib/checkout-quote";
 import { isCountryCode } from "@/lib/countries";
@@ -175,23 +176,26 @@ async function loadRatedCart(id: string) {
 
 async function pushQuantities(id: string, cart: CartNode) {
   const desired = await desiredQuantities();
-  const present = new Set(cart.lines.nodes.map((line) => line.merchandise.id));
+  const quantities = new Map<string, number>();
+  for (const line of cart.lines.nodes) {
+    const merchandiseId = line.merchandise.id;
+    quantities.set(merchandiseId, (quantities.get(merchandiseId) ?? 0) + Math.max(0, line.quantity));
+  }
+
   const updates: { id: string; quantity: number }[] = [];
   const dead: string[] = [];
   const adds: { merchandiseId: string; quantity: number }[] = [];
-
-  for (const line of cart.lines.nodes) {
-    const wanted = Math.max(line.quantity, desired[line.merchandise.id] ?? 0);
-    if (wanted <= 0) continue;
-    if (line.quantity <= 0) {
-      dead.push(line.id);
-      adds.push({ merchandiseId: line.merchandise.id, quantity: wanted });
-    } else if (line.quantity !== wanted) {
-      updates.push({ id: line.id, quantity: wanted });
+  for (const [merchandiseId, wanted] of Object.entries(desired)) {
+    const missing = wanted - (quantities.get(merchandiseId) ?? 0);
+    if (missing <= 0) continue;
+    const matching = cart.lines.nodes.filter((line) => line.merchandise.id === merchandiseId);
+    const live = matching.find((line) => line.quantity > 0);
+    if (live) {
+      updates.push({ id: live.id, quantity: live.quantity + missing });
+    } else {
+      dead.push(...matching.map((line) => line.id));
+      adds.push({ merchandiseId, quantity: missing });
     }
-  }
-  for (const [merchandiseId, quantity] of Object.entries(desired)) {
-    if (quantity > 0 && !present.has(merchandiseId)) adds.push({ merchandiseId, quantity });
   }
 
   if (updates.length) {
@@ -314,6 +318,7 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
     return { ok: false as const, error: (await variantSellable(ids)) ? "market" as const : "stock" as const };
   }
 
+  await getCart(id);
   const next = await loadRatedCart(id);
   if (!next) return { ok: false as const, error: "save" as const };
   const quoted = customerShippingChoices(optionsFrom(next));
@@ -380,6 +385,7 @@ export async function saveDelivery(input: DeliveryDraft, preferred: ShippingSele
 export async function selectShipping(selected: ShippingSelection[]) {
   const picks = selected.filter((item) => item.groupId && item.handle);
   if (!picks.length) return { ok: false as const, error: "shipping" as const };
+  await getCart();
   const applied = await applyDeliveryOptions(picks);
   if (!applied.ok) return applied;
   return {

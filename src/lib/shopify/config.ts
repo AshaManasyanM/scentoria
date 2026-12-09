@@ -1,3 +1,5 @@
+export const giftBoxHandle = process.env.SHOPIFY_GIFT_BOX_HANDLE?.trim() || "gift-box";
+
 export const shopDomain =
   process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ??
   process.env.SHOPIFY_STORE_DOMAIN ??

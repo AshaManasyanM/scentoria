@@ -187,6 +187,15 @@ export const CART_LINES_UPDATE = `
   }
 `;
 
+export const CART_LINES_REMOVE = `
+  mutation CartLinesRemove($cartId: ID!, $lineIds: [ID!]!) {
+    cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
+      cart { id }
+      userErrors { message }
+    }
+  }
+`;
+
 export const CART_DISCOUNT_CODES_UPDATE = `
   mutation CartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]!) {
     cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
@@ -225,7 +234,7 @@ export const CART_QUERY = `
       checkoutUrl
       attributes { key value }
       ${CART_COST_FIELDS}
-      lines(first: 50) {
+      lines(first: 250) {
         nodes {
           id
           quantity
@@ -234,6 +243,7 @@ export const CART_QUERY = `
             ... on ProductVariant {
               id
               title
+              selectedOptions { name value }
               price { amount currencyCode }
               compareAtPrice { amount currencyCode }
               product { title handle vendor featuredImage { url } }

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { productIsSellable, sellableMinAmount, sellablePrices } from "../product-price";
 import type { Locale, Product, Testimonial } from "../types";
-import { hasStorefrontToken } from "./config";
+import { giftBoxHandle, hasStorefrontToken } from "./config";
 import { storefrontFetch } from "./fetch";
 import { publishedReviewSummaries, publishedReviews } from "./reviews";
 import { brandHandle as brandHandleFromMap, genderKeysFromTags, mapProduct } from "./map";
@@ -70,7 +70,7 @@ const loadCatalog = cache(async (locale: Locale): Promise<Catalog> => {
       nodes = await fetchAllProductNodes("en");
     }
     if (nodes.length) {
-      const products = await attachReviews(nodes.map(mapProduct));
+      const products = await attachReviews(nodes.filter((node) => node.handle !== giftBoxHandle).map(mapProduct));
       return { products, source: products.length ? "shopify" : "empty" };
     }
     return { products: [], source: "empty" };
@@ -83,6 +83,7 @@ export async function getCatalog(locale: Locale = "en"): Promise<Catalog> {
 }
 
 export async function getProduct(handle: string, locale: Locale = "en"): Promise<Product | undefined> {
+  if (handle === giftBoxHandle) return undefined;
   const { products, source } = await getCatalog(locale);
   const local = products.find((p) => p.handle === handle);
   if (local) return local;
@@ -134,7 +135,7 @@ export async function searchProducts(query: string, locale: Locale = "en"): Prom
       return await attachReviews(
         data.search.edges
           .map((e) => e.node)
-          .filter(Boolean)
+          .filter((node) => node && node.handle !== giftBoxHandle)
           .map(mapProduct),
       );
     }
@@ -239,7 +240,7 @@ export async function suggestProducts(
     return rankSuggestions(
       (data?.search?.edges || [])
         .map((edge) => edge.node)
-        .filter((node): node is NonNullable<typeof node> => Boolean(node?.handle && node?.title))
+        .filter((node): node is NonNullable<typeof node> => Boolean(node?.handle && node?.title && node.handle !== giftBoxHandle))
         .map((node) => ({
           handle: node.handle,
           title: node.title,

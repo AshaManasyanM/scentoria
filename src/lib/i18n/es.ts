@@ -356,6 +356,8 @@ export const es: EnDictionary = {
   continueShopping: "Seguir comprando",
   subtotal: "Subtotal",
   quantity: "Cantidad",
+  giftBox: "Caja de regalo",
+  giftBoxFree: "Gratis",
   remove: "Eliminar",
   workingHours: "Horario",
   hoursValue: "Lun–Vie 10:00 – 19:00 · Sáb–Dom cerrado",

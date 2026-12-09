@@ -347,6 +347,8 @@ export const hy: EnDictionary = {
   continueShopping: "Շարունակել գնումները",
   subtotal: "Ենթագումար",
   quantity: "Քանակ",
+  giftBox: "Նվեր տուփ",
+  giftBoxFree: "Անվճար",
   remove: "Հեռացնել",
   workingHours: "Աշխատանքային ժամեր",
   hoursValue: "Երկ–Ուրբ 10:00 – 19:00 · Շաբ–Կիր Փակ է",

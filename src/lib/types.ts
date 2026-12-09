@@ -73,6 +73,7 @@ export type CartLine = {
   brand: string;
   variantTitle: string;
   bottleColor?: string;
+  isGiftBox?: boolean;
   image?: string;
   quantity: number;
   price: Money;

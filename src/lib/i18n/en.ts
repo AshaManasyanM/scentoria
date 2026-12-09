@@ -342,6 +342,8 @@ export const en = {
   continueShopping: "Continue shopping",
   subtotal: "Subtotal",
   quantity: "Quantity",
+  giftBox: "Gift Box",
+  giftBoxFree: "Free",
   remove: "Remove",
   workingHours: "Working Hours",
   hoursValue: "Mon–Fri 10:00 AM – 07:00 PM · Sat–Sun Closed",

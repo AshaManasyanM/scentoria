@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/security.test.ts tests/shipping-choices.test.ts tests/checkout-quote.test.ts",
+    "test": "node --experimental-strip-types --test tests/security.test.ts tests/shipping-choices.test.ts tests/checkout-quote.test.ts tests/gift-box.test.ts",
     "test:auth": "node --test tests/auth-security.mjs",
     "sync:brands": "node --experimental-strip-types scripts/sync-brands.ts",
     "sync:unisex-tags": "node --experimental-strip-types scripts/sync-unisex-tags.ts"

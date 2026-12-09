@@ -139,3 +139,9 @@ If older Unisex products still have leftover `Men` / `Women` tags from the previ
 - Give the Shopify Admin API app access to orders (`read_orders`) and the protected customer data needed to look up orders by email. Request `read_all_orders` alongside `read_orders` so redemption checks include orders older than Shopify's default 60-day window.
 - Send the `orders/create` and `orders/updated` webhooks to `https://YOUR_DOMAIN/api/webhooks/shopify` using the existing webhook signing secret. Include the full payload, or include `confirmed`, `test`, `discount_codes`, and `note_attributes` if limiting fields.
 - The storefront associates new checkouts with a browser cookie via a Shopify cart attribute. Guest orders placed before this tracking was in place can only be recognized through signed-in order history.
+
+## Complimentary Gift Box
+
+Publish a physical **Gift Box** product to the storefront sales channel and the markets in which the gift is offered. Upload the box photo as the product's featured image and make a variant available at zero price in each market. Use the handle `gift-box`, or set `SHOPIFY_GIFT_BOX_HANDLE` to the existing product's handle.
+
+The storefront adds one Shopify line item when the cart contains exactly two or three decant bottles of the same size (5, 10, or 15 ml). Fragrances can vary. The line item carries a packing instruction to place all decants together in that box. The product is hidden from the Scentoria perfume catalog and search.

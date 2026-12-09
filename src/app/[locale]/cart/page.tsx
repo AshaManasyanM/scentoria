@@ -1219,6 +1219,20 @@ function OrderLine({
   promoFactor?: number;
 }) {
   const labels = getDict(locale);
+  if (line.isGiftBox) {
+    return (
+      <div className="flex items-center gap-3 sm:gap-6">
+        <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-2xl bg-white p-2">
+          {line.image ? (
+            <Image src={line.image} alt="" width={72} height={72} className="h-full w-full object-contain" />
+          ) : null}
+        </div>
+        <p className="text-lg font-medium leading-6">
+          {labels.giftBox} × {line.quantity} — {Number(line.price.amount) === 0 ? labels.giftBoxFree : formatMoney(line.price, locale)}
+        </p>
+      </div>
+    );
+  }
   const percent = discountPercent(line.price, line.compareAtPrice);
   const size = sizeLabel(line.variantTitle);
   const color =
