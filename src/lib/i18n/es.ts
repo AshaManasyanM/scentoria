@@ -320,7 +320,7 @@ export const es: EnDictionary = {
   shareDetails: "DETALLES",
   shareSubmit: "Enviar",
   shareSent: "Gracias. Recibimos tu mensaje y te responderemos por correo.",
-  shareSendFailed: "No pudimos enviarlo ahora. Escríbenos directamente por correo.",
+  shareSendFailed: "No pudimos enviar tu mensaje. Inténtalo de nuevo o escríbenos directamente.",
   shareFullNamePh: "Introduce tu nombre completo",
   shareEmailPh: "Introduce tu correo electrónico",
   shareSubjectPh: "Introduce el asunto",

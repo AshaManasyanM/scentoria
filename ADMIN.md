@@ -148,6 +148,6 @@ The storefront counts 5, 10, and 15 ml decants separately and packs each size in
 
 ## Contact and welcome emails
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` in the server environment using your email provider's SMTP credentials. Port 587 uses STARTTLS and port 465 uses TLS from connection start. Set `SMTP_FROM` only if your provider authorizes a sender address other than `SMTP_USER`.
+Set `BREVO_API_KEY` and `BREVO_FROM_EMAIL` in the server environment. Use a Brevo API key and a sender verified in Brevo. The app sends over HTTPS using the [Brevo Transactional Email API](https://developers.brevo.com/docs/send-a-transactional-email), so mailbox SMTP Authentication can stay off.
 
-Contact messages and subscriber notifications go to `support@scentoriaprive.com` by default. Set `CONTACT_TO_EMAIL` to route them to another inbox. Welcome discount emails go directly to the subscriber. After setting the environment variables, restart the app or redeploy and test the contact form from the deployed site.
+Contact messages and subscriber notifications go to `support@scentoriaprive.com` by default. Set `CONTACT_TO_EMAIL` to route them to another inbox. Welcome discount emails go directly to the subscriber. After deploying, submit the live contact form and check that the message arrives in the support inbox with the visitor's email as Reply-To.

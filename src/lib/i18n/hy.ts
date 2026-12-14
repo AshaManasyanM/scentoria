@@ -311,7 +311,7 @@ export const hy: EnDictionary = {
   shareDetails: "ՄԱՆՐԱՄԱՍՆԵՐ",
   shareSubmit: "Ուղարկել",
   shareSent: "Շնորհակալություն։ Նամակը ստացանք և կպատասխանենք էլ․ փոստով։",
-  shareSendFailed: "Հիմա չհաջողվեց ուղարկել։ Գրեք մեզ էլ․ փոստով։",
+  shareSendFailed: "Չհաջողվեց ուղարկել ձեր հաղորդագրությունը։ Փորձեք նորից կամ գրեք մեզ էլ․ փոստով։",
   shareFullNamePh: "Անուն ազգանուն",
   shareEmailPh: "Էլ․ փոստ",
   shareSubjectPh: "Թեմա",

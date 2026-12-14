@@ -306,7 +306,7 @@ export const en = {
   shareDetails: "DETAILS",
   shareSubmit: "Submit",
   shareSent: "Thank you. We received your message and will reply by email.",
-  shareSendFailed: "We couldn't send that just now. Please email us directly.",
+  shareSendFailed: "We couldn't send your message. Please try again or email us directly.",
   shareFullNamePh: "Enter your full name",
   shareEmailPh: "Enter your email",
   shareSubjectPh: "Enter subject",

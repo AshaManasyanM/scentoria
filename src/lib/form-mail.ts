@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import "server-only";
 
 /** Public contact address shown on the site. */
 export const contactInbox = "support@scentoriaprive.com";
@@ -9,38 +9,42 @@ export async function sendFormMail(message: {
   text: string;
   replyTo?: string;
 }) {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASSWORD;
-  const from = process.env.SMTP_FROM?.trim() || user;
-  const port = Number(process.env.SMTP_PORT?.trim() || 587);
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const from = process.env.BREVO_FROM_EMAIL?.trim();
 
-  if (!host || !user || !pass || !from || !Number.isInteger(port) || port < 1 || port > 65535) {
-    console.warn("[mail] SMTP configuration missing or invalid");
+  if (!apiKey || !from) {
+    console.warn("[mail] Brevo configuration missing");
     return false;
   }
 
   try {
-    const transport = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      requireTLS: port !== 465,
-      auth: { user, pass },
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { email: from, name: "Scentoria Privé" },
+        to: [{ email: message.to }],
+        replyTo: message.replyTo ? { email: message.replyTo } : undefined,
+        subject: message.subject,
+        textContent: message.text,
+      }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
-    const result = await transport.sendMail({
-      ...message,
-      from,
-      to: { address: message.to, name: "" },
-      replyTo: message.replyTo ? { address: message.replyTo, name: "" } : undefined,
-    });
-    return result.accepted.length > 0 && result.rejected.length === 0;
+    if (!response.ok) {
+      console.warn("[mail] Brevo request rejected", { status: response.status });
+      return false;
+    }
+
+    const result = (await response.json()) as { messageId?: string } | null;
+    return typeof result?.messageId === "string" && result.messageId.length > 0;
   } catch (error) {
-    const code = error instanceof Error && "code" in error ? error.code : "unknown";
-    console.warn("[mail] SMTP send failed", { code });
+    console.warn("[mail] Brevo request failed", { name: error instanceof Error ? error.name : "unknown" });
     return false;
   }
 }
