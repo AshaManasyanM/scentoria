@@ -76,6 +76,9 @@ export function AddToCart({
 
   if (!selected) return null;
 
+  const bottleSize = normalizeBottleSize(selected.title).match(/^(\d+(?:\.\d+)?)ml$/)?.[1];
+  const showDecantNote = bottleSize !== undefined && Number(bottleSize) < 40;
+
   const pickSize = (i: number) => {
     select(i);
     if (bottleColors.length) setColorsOpen(true);
@@ -166,9 +169,11 @@ export function AddToCart({
       {selected.available ? (
         <div>
           <ProductPrice locale={locale} />
-          <p className="mt-2 w-full pr-[10px] text-[10px] leading-4 text-[#083534]/55 md:text-[11px] md:leading-4">
-            {t.decantPriceNote}
-          </p>
+          {showDecantNote ? (
+            <p className="mt-2 w-full pr-[10px] text-[10px] leading-4 text-[#083534]/55 md:text-[11px] md:leading-4">
+              {t.decantPriceNote}
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="rounded-md bg-[#f3efe8] px-4 py-3 text-sm text-muted">{t.outOfStock}</p>
