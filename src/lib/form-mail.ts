@@ -7,6 +7,7 @@ export async function sendFormMail(message: {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   replyTo?: string;
 }) {
   const apiKey = process.env.BREVO_API_KEY?.trim();
@@ -31,6 +32,7 @@ export async function sendFormMail(message: {
         replyTo: message.replyTo ? { email: message.replyTo } : undefined,
         subject: message.subject,
         textContent: message.text,
+        htmlContent: message.html,
       }),
       cache: "no-store",
       redirect: "error",

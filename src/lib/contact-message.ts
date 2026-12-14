@@ -1,5 +1,6 @@
 "use server";
 
+import { contactEmail } from "@/lib/contact-email";
 import { contactInbox, sendFormMail } from "@/lib/form-mail";
 import { clientKey, consumeLimit } from "@/lib/rate-limit";
 import { contactFieldsValid } from "@/lib/security";
@@ -21,15 +22,7 @@ export async function sendContactMessage(_prev: { ok: boolean } | null, formData
   const ok = await sendFormMail({
     to: process.env.CONTACT_TO_EMAIL?.trim() || contactInbox,
     replyTo: email,
-    subject: `Scentoria Privé contact: ${subject.replace(/[\r\n]+/g, " ")}`,
-    text: [
-      `Name: ${fullName}`,
-      `Email: ${email}`,
-      `Subject: ${subject}`,
-      `Phone: ${phone || "—"}`,
-      "",
-      details,
-    ].join("\n"),
+    ...contactEmail({ fullName, email, subject, phone, details }),
   });
   return { ok };
 }
