@@ -1,47 +1,46 @@
+import nodemailer from "nodemailer";
+
 /** Public contact address shown on the site. */
 export const contactInbox = "support@scentoriaprive.com";
 
-/**
- * FormSubmit requires a one-time activation email to the endpoint address.
- * GoDaddy often blocks that mail, so we post to the already-activated Gmail
- * endpoint and CC the public support inbox.
- */
-const formSubmitEndpoint = "scentoria.la@gmail.com";
+export async function sendFormMail(message: {
+  to: string;
+  subject: string;
+  text: string;
+  replyTo?: string;
+}) {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASSWORD;
+  const from = process.env.SMTP_FROM?.trim() || user;
+  const port = Number(process.env.SMTP_PORT?.trim() || 587);
 
-export async function sendFormMail({
-  origin,
-  payload,
-}: {
-  origin: string;
-  payload: Record<string, string>;
-}): Promise<{ ok: boolean; activateRequired: boolean; message?: string }> {
+  if (!host || !user || !pass || !from || !Number.isInteger(port) || port < 1 || port > 65535) {
+    console.warn("[mail] SMTP configuration missing or invalid");
+    return false;
+  }
+
   try {
-    const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(formSubmitEndpoint)}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Origin: origin,
-        Referer: `${origin}/`,
-      },
-      body: JSON.stringify({
-        ...payload,
-        _cc: contactInbox,
-        _captcha: payload._captcha ?? "false",
-      }),
+    const transport = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: port !== 465,
+      auth: { user, pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
-    const data = (await res.json().catch(() => null)) as {
-      success?: string | boolean;
-      message?: string;
-    } | null;
-    const success = data?.success === true || data?.success === "true";
-    const message = data?.message;
-    return {
-      ok: Boolean(res.ok && success),
-      activateRequired: Boolean(message?.toLowerCase().includes("activation")),
-      message,
-    };
-  } catch {
-    return { ok: false, activateRequired: false };
+    const result = await transport.sendMail({
+      ...message,
+      from,
+      to: { address: message.to, name: "" },
+      replyTo: message.replyTo ? { address: message.replyTo, name: "" } : undefined,
+    });
+    return result.accepted.length > 0 && result.rejected.length === 0;
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : "unknown";
+    console.warn("[mail] SMTP send failed", { code });
+    return false;
   }
 }

@@ -63,10 +63,14 @@ test("security headers block framing and sniffing", () => {
   assert.equal(headers["Referrer-Policy"], "strict-origin-when-cross-origin");
 });
 
-test("contact fields reject oversized input", () => {
+test("contact fields require a message and reject oversized input", () => {
+  assert.equal(
+    contactFieldsValid({ fullName: "A", email: "a@b.co", subject: "Hi", phone: "", details: "How can I order?" }),
+    true,
+  );
   assert.equal(
     contactFieldsValid({ fullName: "A", email: "a@b.co", subject: "Hi", phone: "", details: "" }),
-    true,
+    false,
   );
   assert.equal(
     contactFieldsValid({ fullName: "A", email: "a@b.co", subject: "Hi", phone: "", details: "x".repeat(2001) }),

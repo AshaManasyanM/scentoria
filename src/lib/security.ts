@@ -65,10 +65,10 @@ export function contactFieldsValid(input: {
   details: string;
 }) {
   if (input.fullName.length < 1 || input.fullName.length > 80) return false;
-  if (!input.email.includes("@") || input.email.length > 254) return false;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.email.length > 254) return false;
   if (input.subject.length < 1 || input.subject.length > 120) return false;
   if (input.phone.length > 40) return false;
-  if (input.details.length > 2000) return false;
+  if (input.details.length < 1 || input.details.length > 2000) return false;
   return true;
 }
 

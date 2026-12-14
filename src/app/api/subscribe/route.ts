@@ -1,5 +1,6 @@
 import { parseLocale } from "@/lib/i18n";
-import { sendFormMail } from "@/lib/form-mail";
+import { contactInbox, sendFormMail } from "@/lib/form-mail";
+import { publicOrigin } from "@/lib/site-url";
 import { clientKey, consumeLimit } from "@/lib/rate-limit";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   if (!emailOk(email)) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
 
   const isNew = await saveSubscriber(email);
-  const origin = request.headers.get("origin") || "http://127.0.0.1:3000";
+  const origin = publicOrigin(request);
   const shopLink = `${origin}/${locale}?welcome=${encodeURIComponent(DISCOUNT_CODE)}`;
   const autoReply =
     `Thanks for subscribing to Scentoria Prive.\n\n` +
@@ -54,34 +55,27 @@ export async function POST(request: Request) {
     `Open the shop and use your code:\n${shopLink}\n\n` +
     `Enter the code at Shopify checkout. One use per customer.`;
 
-  let emailed = false;
-  let activateRequired = false;
+  const [emailed] = await Promise.all([
+    sendFormMail({
+      to: email,
+      replyTo: contactInbox,
+      subject: `Scentoria Privé: your discount code ${DISCOUNT_CODE}`,
+      text: autoReply,
+    }),
+    sendFormMail({
+      to: process.env.CONTACT_TO_EMAIL?.trim() || contactInbox,
+      replyTo: email,
+      subject: "Scentoria Privé: welcome offer signup",
+      text: `${isNew ? "New" : "Repeat"} subscriber: ${email}`,
+    }),
+  ]);
 
-  const mail = await sendFormMail({
-    origin,
-    payload: {
-      name: "Scentoria subscriber",
-      email,
-      _replyto: email,
-      _subject: `Scentoria Prive: your discount code ${DISCOUNT_CODE}`,
-      message: `${isNew ? "New" : "Repeat"} subscriber: ${email}\nCode: ${DISCOUNT_CODE}\nLink: ${shopLink}`,
-      discount_code: DISCOUNT_CODE,
-      shop_link: shopLink,
-      _autoresponse: autoReply,
-      _template: "table",
-    },
-  });
-  emailed = mail.ok;
-  activateRequired = mail.activateRequired;
-
-  // Always succeed after saving the subscriber. If FormSubmit is not activated yet,
-  // the widget shows the code on-screen as a fallback.
+  // Keep the on-screen code available if SMTP delivery fails.
   return NextResponse.json({
     ok: true,
     code: DISCOUNT_CODE,
     isNew,
     emailed,
-    activateRequired,
     link: shopLink,
   });
 }

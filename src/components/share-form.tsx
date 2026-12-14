@@ -3,7 +3,7 @@
 import { sendContactMessage } from "@/lib/contact-message";
 import { getDict } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
 const fieldClass =
   "mt-2 block h-11 w-full rounded-xl border border-[#f7f2ea]/0 bg-[#f7f2ea] px-3 text-sm text-[#083534] outline-none placeholder:text-[#083534]/45";
@@ -39,31 +39,44 @@ export function ShareForm({ locale }: { locale: Locale }) {
           </a>
         </div>
 
-        <form ref={formRef} action={action} className="grid gap-4">
+        <form
+          ref={formRef}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (pending) return;
+            const data = new FormData(event.currentTarget);
+            startTransition(() => action(data));
+          }}
+          aria-busy={pending}
+          className="grid gap-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em]">
               {t.shareFullName}
-              <input name="fullName" type="text" required placeholder={t.shareFullNamePh} className={fieldClass} />
+              <input name="fullName" maxLength={80} readOnly={pending} type="text" required placeholder={t.shareFullNamePh} className={fieldClass} />
             </label>
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em]">
               {t.shareEmail}
-              <input name="email" type="email" required placeholder={t.shareEmailPh} className={fieldClass} />
+              <input name="email" maxLength={254} readOnly={pending} type="email" required placeholder={t.shareEmailPh} className={fieldClass} />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em]">
               {t.shareSubject}
-              <input name="subject" type="text" required placeholder={t.shareSubjectPh} className={fieldClass} />
+              <input name="subject" maxLength={120} readOnly={pending} type="text" required placeholder={t.shareSubjectPh} className={fieldClass} />
             </label>
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em]">
               {t.sharePhone}
-              <input name="phone" type="tel" placeholder={t.sharePhonePh} className={fieldClass} />
+              <input name="phone" maxLength={40} readOnly={pending} type="tel" placeholder={t.sharePhonePh} className={fieldClass} />
             </label>
           </div>
           <label className="text-[11px] font-semibold uppercase tracking-[0.12em]">
             {t.shareDetails}
             <textarea
               name="details"
+              maxLength={2000}
+              readOnly={pending}
+              required
               rows={5}
               placeholder={t.shareDetailsPh}
               className={`${fieldClass} h-auto min-h-[120px] py-3`}
@@ -74,10 +87,11 @@ export function ShareForm({ locale }: { locale: Locale }) {
             disabled={pending}
             className="mt-1 inline-flex w-fit rounded-full bg-[#083534] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#f7f2ea] transition hover:bg-[#0e4544] disabled:opacity-60"
           >
-            {t.shareSubmit}
+            {pending ? t.subscribeSending : t.shareSubmit}
           </button>
-          {state?.ok ? <p className="text-sm">{t.shareSent}</p> : null}
-          {state && !state.ok ? <p className="text-sm">{t.shareSendFailed}</p> : null}
+          <div role="status" aria-live="polite" className="text-sm">
+            {state && !pending ? (state.ok ? t.shareSent : t.shareSendFailed) : null}
+          </div>
         </form>
       </div>
     </section>

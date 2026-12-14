@@ -145,3 +145,9 @@ If older Unisex products still have leftover `Men` / `Women` tags from the previ
 Publish a physical **Gift Box** product to the storefront sales channel and the markets in which the gift is offered. Upload the box photo as the product's featured image and make a variant available at zero price in each market. Use the handle `gift-box`, or set `SHOPIFY_GIFT_BOX_HANDLE` to the existing product's handle.
 
 The storefront counts 5, 10, and 15 ml decants separately and packs each size into the fewest boxes with two or three bottles per box. A size with only one bottle receives no box. Fragrances and bottle colors can vary. Shopify receives one Gift Box line with the total box quantity and packing instructions that list the decant count and size for each box. The product is hidden from the Scentoria perfume catalog and search.
+
+## Contact and welcome emails
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` in the server environment using your email provider's SMTP credentials. Port 587 uses STARTTLS and port 465 uses TLS from connection start. Set `SMTP_FROM` only if your provider authorizes a sender address other than `SMTP_USER`.
+
+Contact messages and subscriber notifications go to `support@scentoriaprive.com` by default. Set `CONTACT_TO_EMAIL` to route them to another inbox. Welcome discount emails go directly to the subscriber. After setting the environment variables, restart the app or redeploy and test the contact form from the deployed site.
